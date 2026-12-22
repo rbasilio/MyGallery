@@ -18,9 +18,89 @@ $uploadLimit = (int) round(MAX_UPLOAD_BYTES / 1048576);
 render_header('Galeria', 'gallery');
 ?>
 
+<div class="page-head panel-head">
+    <h1>Galeria de imagens</h1>
+    <p class="muted">
+        Filtre por categoria, alterne entre grade e carrossel e clique em uma imagem para ampliá-la.
+        Para adicionar novas imagens, use o painel de envio no fim da página.
+    </p>
+</div>
+
+<section class="toolbar">
+    <div class="filters" aria-label="Filtrar por categoria">
+        <a class="chip<?= $activeCategory === null ? ' is-active' : '' ?>" href="index.php">
+            Todas <span class="count"><?= $totalImages ?></span>
+        </a>
+        <?php foreach ($categories as $category): ?>
+            <a class="chip<?= $activeCategory === $category['id'] ? ' is-active' : '' ?>"
+               href="index.php?category=<?= $category['id'] ?>">
+                <?= e($category['name']) ?> <span class="count"><?= $category['total'] ?></span>
+            </a>
+        <?php endforeach; ?>
+    </div>
+
+    <?php if ($images): ?>
+        <div class="view-toggle" role="group" aria-label="Modo de exibição">
+            <button type="button" class="view-btn" data-view-btn="grid">▦ Lado a lado</button>
+            <button type="button" class="view-btn" data-view-btn="carousel">▣ Carrossel</button>
+        </div>
+    <?php endif; ?>
+</section>
+
+<?php if (!$images): ?>
+    <div class="empty-state">
+        <div class="empty-icon" aria-hidden="true">🖼</div>
+        <h2>Nenhuma imagem por aqui ainda</h2>
+        <p class="muted">
+            <?= $activeCategory !== null
+                ? 'Esta categoria ainda não possui imagens. Envie novas imagens ou escolha outra categoria.'
+                : 'Solte suas primeiras imagens na área de envio abaixo para começar.' ?>
+        </p>
+    </div>
+<?php else: ?>
+    <section class="gallery-view">
+        <div class="gallery" id="gallery" data-count="<?= count($images) ?>">
+            <div class="track" id="track">
+                <?php foreach ($images as $index => $image): ?>
+                    <article class="slide"
+                             data-index="<?= $index ?>"
+                             data-id="<?= $image['id'] ?>"
+                             data-src="<?= e($image['url']) ?>"
+                             data-title="<?= e($image['original_name']) ?>"
+                             data-meta="<?= $image['width'] ?>×<?= $image['height'] ?> · <?= e(format_bytes($image['size'])) ?>"
+                             data-categories="<?= e(implode(', ', array_column($image['categories'], 'name'))) ?>"
+                             data-category-ids="<?= e(implode(',', array_column($image['categories'], 'id'))) ?>">
+                        <button type="button" class="slide-media" aria-label="Ampliar <?= e($image['original_name']) ?>">
+                            <img src="<?= e($image['url']) ?>" alt="<?= e($image['original_name']) ?>" loading="lazy" decoding="async">
+                        </button>
+                        <div class="slide-info">
+                            <span class="slide-title" title="<?= e($image['original_name']) ?>"><?= e($image['original_name']) ?></span>
+                            <div class="chips chips-sm">
+                                <?php foreach ($image['categories'] as $category): ?>
+                                    <a class="chip chip-sm" href="index.php?category=<?= $category['id'] ?>"><?= e($category['name']) ?></a>
+                                <?php endforeach; ?>
+                                <?php if (!$image['categories']): ?>
+                                    <span class="muted small">Sem categoria</span>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    </article>
+                <?php endforeach; ?>
+            </div>
+        </div>
+
+        <div class="carousel-controls" id="carousel-controls">
+            <button type="button" class="carousel-btn" id="carousel-prev" aria-label="Imagem anterior">‹</button>
+            <div class="dots" id="carousel-dots" role="tablist" aria-label="Selecionar imagem"></div>
+            <button type="button" class="carousel-btn" id="carousel-next" aria-label="Próxima imagem">›</button>
+            <button type="button" class="carousel-btn carousel-play" id="carousel-play" aria-pressed="false" title="Reprodução automática">▶</button>
+        </div>
+    </section>
+<?php endif; ?>
+
 <section class="panel upload-panel" id="upload-panel">
     <div class="panel-head">
-        <h1>Galeria de imagens</h1>
+        <h2>Enviar imagens</h2>
         <p class="muted">
             Arraste e solte imagens para enviar (JPG, PNG, GIF, WEBP ou AVIF, até <?= $uploadLimit ?> MB cada)
             e classifique cada lote em uma ou mais categorias.
@@ -68,78 +148,6 @@ render_header('Galeria', 'gallery');
         </div>
     </form>
 </section>
-
-<section class="toolbar">
-    <div class="filters" aria-label="Filtrar por categoria">
-        <a class="chip<?= $activeCategory === null ? ' is-active' : '' ?>" href="index.php">
-            Todas <span class="count"><?= $totalImages ?></span>
-        </a>
-        <?php foreach ($categories as $category): ?>
-            <a class="chip<?= $activeCategory === $category['id'] ? ' is-active' : '' ?>"
-               href="index.php?category=<?= $category['id'] ?>">
-                <?= e($category['name']) ?> <span class="count"><?= $category['total'] ?></span>
-            </a>
-        <?php endforeach; ?>
-    </div>
-
-    <?php if ($images): ?>
-        <div class="view-toggle" role="group" aria-label="Modo de exibição">
-            <button type="button" class="view-btn" data-view-btn="grid">▦ Lado a lado</button>
-            <button type="button" class="view-btn" data-view-btn="carousel">▣ Carrossel</button>
-        </div>
-    <?php endif; ?>
-</section>
-
-<?php if (!$images): ?>
-    <div class="empty-state">
-        <div class="empty-icon" aria-hidden="true">🖼</div>
-        <h2>Nenhuma imagem por aqui ainda</h2>
-        <p class="muted">
-            <?= $activeCategory !== null
-                ? 'Esta categoria ainda não possui imagens. Envie novas imagens ou escolha outra categoria.'
-                : 'Solte suas primeiras imagens na área de envio acima para começar.' ?>
-        </p>
-    </div>
-<?php else: ?>
-    <section class="gallery-view">
-        <div class="gallery" id="gallery" data-count="<?= count($images) ?>">
-            <div class="track" id="track">
-                <?php foreach ($images as $index => $image): ?>
-                    <article class="slide"
-                             data-index="<?= $index ?>"
-                             data-id="<?= $image['id'] ?>"
-                             data-src="<?= e($image['url']) ?>"
-                             data-title="<?= e($image['original_name']) ?>"
-                             data-meta="<?= $image['width'] ?>×<?= $image['height'] ?> · <?= e(format_bytes($image['size'])) ?>"
-                             data-categories="<?= e(implode(', ', array_column($image['categories'], 'name'))) ?>"
-                             data-category-ids="<?= e(implode(',', array_column($image['categories'], 'id'))) ?>">
-                        <button type="button" class="slide-media" aria-label="Ampliar <?= e($image['original_name']) ?>">
-                            <img src="<?= e($image['url']) ?>" alt="<?= e($image['original_name']) ?>" loading="lazy" decoding="async">
-                        </button>
-                        <div class="slide-info">
-                            <span class="slide-title" title="<?= e($image['original_name']) ?>"><?= e($image['original_name']) ?></span>
-                            <div class="chips chips-sm">
-                                <?php foreach ($image['categories'] as $category): ?>
-                                    <a class="chip chip-sm" href="index.php?category=<?= $category['id'] ?>"><?= e($category['name']) ?></a>
-                                <?php endforeach; ?>
-                                <?php if (!$image['categories']): ?>
-                                    <span class="muted small">Sem categoria</span>
-                                <?php endif; ?>
-                            </div>
-                        </div>
-                    </article>
-                <?php endforeach; ?>
-            </div>
-        </div>
-
-        <div class="carousel-controls" id="carousel-controls">
-            <button type="button" class="carousel-btn" id="carousel-prev" aria-label="Imagem anterior">‹</button>
-            <div class="dots" id="carousel-dots" role="tablist" aria-label="Selecionar imagem"></div>
-            <button type="button" class="carousel-btn" id="carousel-next" aria-label="Próxima imagem">›</button>
-            <button type="button" class="carousel-btn carousel-play" id="carousel-play" aria-pressed="false" title="Reprodução automática">▶</button>
-        </div>
-    </section>
-<?php endif; ?>
 
 <div class="lightbox" id="lightbox" hidden>
     <button type="button" class="lb-close" id="lb-close" aria-label="Fechar">✕</button>

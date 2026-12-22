@@ -296,6 +296,13 @@ body {
     letter-spacing: -0.4px;
 }
 
+.panel-head h2 {
+    margin: 0 0 6px;
+    font-size: clamp(1.2rem, 1.9vw, 1.45rem);
+    font-weight: 700;
+    letter-spacing: -0.3px;
+}
+
 .panel-head p {
     margin: 0;
 }
