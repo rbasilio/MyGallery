@@ -1,0 +1,937 @@
+/* ==========================================================================
+   Minha Galeria — interações do cliente
+   ========================================================================== */
+(function () {
+    'use strict';
+
+    var html = document.documentElement;
+    var doc = document;
+
+    /* ------------------------------ Utilidades -------------------------- */
+
+    function formatBytes(bytes) {
+        var units = ['B', 'KB', 'MB', 'GB'];
+        var index = 0;
+        var value = Number(bytes) || 0;
+        while (value >= 1024 && index < units.length - 1) {
+            value /= 1024;
+            index++;
+        }
+        return (index === 0 ? String(Math.round(value)) : value.toFixed(1).replace('.', ',')) + ' ' + units[index];
+    }
+
+    function storageGet(key, fallback) {
+        try {
+            return window.localStorage.getItem(key) || fallback;
+        } catch (e) {
+            return fallback;
+        }
+    }
+
+    function storageSet(key, value) {
+        try {
+            window.localStorage.setItem(key, value);
+        } catch (e) { /* ignora navegadores sem storage */ }
+    }
+
+    /* ------------------------------ Toasts ------------------------------ */
+
+    function showToast(message, type, timeout) {
+        var container = doc.getElementById('toasts');
+        if (!container) {
+            return;
+        }
+
+        var toast = doc.createElement('div');
+        toast.className = 'toast toast-' + (type || 'info');
+
+        var text = doc.createElement('span');
+        text.textContent = message;
+
+        var close = doc.createElement('button');
+        close.type = 'button';
+        close.className = 'toast-close';
+        close.setAttribute('aria-label', 'Fechar');
+        close.textContent = '✕';
+        close.addEventListener('click', function () {
+            toast.remove();
+        });
+
+        toast.appendChild(text);
+        toast.appendChild(close);
+        container.appendChild(toast);
+
+        var delay = typeof timeout === 'number' ? timeout : 5000;
+        if (delay > 0) {
+            window.setTimeout(function () {
+                toast.remove();
+            }, delay);
+        }
+    }
+
+    function initToasts() {
+        var container = doc.getElementById('toasts');
+        if (!container) {
+            return;
+        }
+
+        Array.prototype.forEach.call(container.querySelectorAll('.toast'), function (toast) {
+            var close = toast.querySelector('.toast-close');
+            if (close) {
+                close.addEventListener('click', function () {
+                    toast.remove();
+                });
+            }
+            window.setTimeout(function () {
+                toast.remove();
+            }, 6000);
+        });
+
+        var pending = null;
+        try {
+            pending = window.sessionStorage.getItem('gallery.flash');
+            if (pending) {
+                window.sessionStorage.removeItem('gallery.flash');
+            }
+        } catch (e) {
+            pending = null;
+        }
+
+        if (pending) {
+            try {
+                var data = JSON.parse(pending);
+                showToast(data.message, data.type, 6000);
+            } catch (e) { /* ignora flash inválido */ }
+        }
+    }
+
+    /* ------------------------------ Confirmação ------------------------- */
+
+    function initConfirmForms() {
+        Array.prototype.forEach.call(doc.querySelectorAll('form[data-confirm]'), function (form) {
+            form.addEventListener('submit', function (event) {
+                if (!window.confirm(form.getAttribute('data-confirm'))) {
+                    event.preventDefault();
+                }
+            });
+        });
+    }
+
+    /* ------------------------------ Modo de exibição -------------------- */
+
+    function currentView() {
+        return html.getAttribute('data-view') === 'carousel' ? 'carousel' : 'grid';
+    }
+
+    function applyView(view) {
+        var target = view === 'carousel' ? 'carousel' : 'grid';
+        html.setAttribute('data-view', target);
+        storageSet('gallery.view', target);
+
+        var event;
+        try {
+            event = new CustomEvent('gallery:viewchange', { detail: { view: target } });
+        } catch (e) {
+            event = doc.createEvent('Event');
+            event.initEvent('gallery:viewchange', false, false);
+        }
+        doc.dispatchEvent(event);
+    }
+
+    function initViewToggle() {
+        var buttons = doc.querySelectorAll('[data-view-btn]');
+        Array.prototype.forEach.call(buttons, function (button) {
+            button.addEventListener('click', function () {
+                applyView(button.getAttribute('data-view-btn'));
+            });
+        });
+    }
+
+    /* ------------------------------ Lightbox ---------------------------- */
+
+    function initLightbox() {
+        var lightbox = doc.getElementById('lightbox');
+        var image = doc.getElementById('lb-image');
+        var caption = doc.getElementById('lb-caption');
+        var slides = doc.querySelectorAll('#track .slide');
+        var categoryForm = doc.getElementById('lb-category-form');
+        var categorySelect = doc.getElementById('lb-category-select');
+        var categoryImageId = doc.getElementById('lb-image-id');
+        var categoryNote = doc.getElementById('lb-category-note');
+
+        if (!lightbox || !image || !slides.length) {
+            return;
+        }
+
+        var index = 0;
+
+        /* Mantém o formulário de categoria alinhado com a imagem exibida. */
+        function syncCategoryForm(slide) {
+            if (!slide || !categoryForm) {
+                return;
+            }
+
+            var ids = (slide.getAttribute('data-category-ids') || '').split(',').filter(function (id) {
+                return id !== '';
+            });
+
+            if (categoryImageId) {
+                categoryImageId.value = slide.getAttribute('data-id') || '';
+            }
+            if (categorySelect) {
+                categorySelect.value = ids.length ? ids[0] : '';
+            }
+            if (categoryNote) {
+                if (ids.length === 0) {
+                    categoryNote.textContent = 'Esta imagem ainda está sem categoria.';
+                    categoryNote.hidden = false;
+                } else if (ids.length > 1) {
+                    categoryNote.textContent = 'Esta imagem está em ' + ids.length + ' categorias. Ao salvar, ficará apenas na selecionada.';
+                    categoryNote.hidden = false;
+                } else {
+                    categoryNote.textContent = '';
+                    categoryNote.hidden = true;
+                }
+            }
+        }
+
+        function render() {
+            var slide = slides[index];
+            if (!slide) {
+                return;
+            }
+            resetImageState(image);
+            image.src = slide.getAttribute('data-src') || '';
+            image.alt = slide.getAttribute('data-title') || '';
+
+            var parts = [
+                slide.getAttribute('data-title'),
+                slide.getAttribute('data-meta'),
+                slide.getAttribute('data-categories')
+            ].filter(function (part) {
+                return part && part.replace(/\s+/g, '') !== '';
+            });
+
+            caption.textContent = parts.join(' · ');
+            syncCategoryForm(slide);
+        }
+
+        function open(position) {
+            index = position;
+            render();
+            lightbox.hidden = false;
+            doc.body.style.overflow = 'hidden';
+        }
+
+        function close() {
+            lightbox.hidden = true;
+            image.src = '';
+            doc.body.style.overflow = '';
+        }
+
+        function step(delta) {
+            index = (index + delta + slides.length) % slides.length;
+            render();
+        }
+
+        Array.prototype.forEach.call(slides, function (slide, position) {
+            var trigger = slide.querySelector('.slide-media');
+            if (trigger) {
+                trigger.addEventListener('click', function () {
+                    open(position);
+                });
+            }
+        });
+
+        doc.getElementById('lb-close').addEventListener('click', close);
+        doc.getElementById('lb-prev').addEventListener('click', function () {
+            step(-1);
+        });
+        doc.getElementById('lb-next').addEventListener('click', function () {
+            step(1);
+        });
+
+        lightbox.addEventListener('click', function (event) {
+            if (event.target === lightbox) {
+                close();
+            }
+        });
+
+        doc.addEventListener('keydown', function (event) {
+            if (lightbox.hidden) {
+                return;
+            }
+            if (event.key === 'Escape') {
+                close();
+            } else if (event.key === 'ArrowLeft') {
+                step(-1);
+            } else if (event.key === 'ArrowRight') {
+                step(1);
+            }
+        });
+    }
+
+    /* ------------------------------ Carrossel --------------------------- */
+
+    function initCarousel() {
+        var track = doc.getElementById('track');
+        var dotsWrap = doc.getElementById('carousel-dots');
+
+        if (!track || !dotsWrap) {
+            return;
+        }
+
+        var slides = Array.prototype.slice.call(track.querySelectorAll('.slide'));
+        if (!slides.length) {
+            return;
+        }
+
+        var prevBtn = doc.getElementById('carousel-prev');
+        var nextBtn = doc.getElementById('carousel-next');
+        var playBtn = doc.getElementById('carousel-play');
+        var lightbox = doc.getElementById('lightbox');
+
+        var current = 0;
+        var dots = [];
+        var autoplayTimer = null;
+        var hovering = false;
+        var AUTOPLAY_MS = 4000;
+
+        slides.forEach(function (slide, index) {
+            var dot = doc.createElement('button');
+            dot.type = 'button';
+            dot.className = 'dot';
+            dot.setAttribute('role', 'tab');
+            dot.setAttribute('aria-label', 'Ir para a imagem ' + (index + 1));
+            dot.addEventListener('click', function () {
+                goTo(index);
+            });
+            dotsWrap.appendChild(dot);
+            dots.push(dot);
+        });
+
+        function isCarousel() {
+            return currentView() === 'carousel';
+        }
+
+        function slideWidth() {
+            return track.clientWidth || 1;
+        }
+
+        function updateUi() {
+            dots.forEach(function (dot, index) {
+                var active = index === current;
+                dot.classList.toggle('is-active', active);
+                dot.setAttribute('aria-selected', active ? 'true' : 'false');
+            });
+        }
+
+        function goTo(index, instant) {
+            current = ((index % slides.length) + slides.length) % slides.length;
+
+            if (isCarousel()) {
+                var left = current * slideWidth();
+                if (instant || typeof track.scrollTo !== 'function') {
+                    track.scrollLeft = left;
+                } else {
+                    track.scrollTo({ left: left, behavior: 'smooth' });
+                }
+            }
+            updateUi();
+        }
+
+        function next() {
+            goTo(current + 1);
+        }
+
+        function prev() {
+            goTo(current - 1);
+        }
+
+        function stopAutoplay() {
+            if (autoplayTimer) {
+                window.clearInterval(autoplayTimer);
+                autoplayTimer = null;
+            }
+            if (playBtn) {
+                playBtn.setAttribute('aria-pressed', 'false');
+                playBtn.textContent = '▶';
+                playBtn.title = 'Reprodução automática';
+            }
+        }
+
+        function startAutoplay() {
+            stopAutoplay();
+            if (playBtn) {
+                playBtn.setAttribute('aria-pressed', 'true');
+                playBtn.textContent = '❚❚';
+                playBtn.title = 'Pausar reprodução';
+            }
+            autoplayTimer = window.setInterval(function () {
+                if (hovering || !isCarousel()) {
+                    return;
+                }
+                if (lightbox && !lightbox.hidden) {
+                    return;
+                }
+                next();
+            }, AUTOPLAY_MS);
+        }
+
+        var syncScheduled = false;
+        track.addEventListener('scroll', function () {
+            if (!isCarousel() || syncScheduled) {
+                return;
+            }
+            syncScheduled = true;
+            window.requestAnimationFrame(function () {
+                syncScheduled = false;
+                if (!isCarousel()) {
+                    return;
+                }
+                var index = Math.round(track.scrollLeft / slideWidth());
+                index = Math.max(0, Math.min(slides.length - 1, index));
+                if (index !== current) {
+                    current = index;
+                    updateUi();
+                }
+            });
+        }, { passive: true });
+
+        track.addEventListener('mouseenter', function () {
+            hovering = true;
+        });
+        track.addEventListener('mouseleave', function () {
+            hovering = false;
+        });
+
+        if (prevBtn) {
+            prevBtn.addEventListener('click', prev);
+        }
+        if (nextBtn) {
+            nextBtn.addEventListener('click', next);
+        }
+        if (playBtn) {
+            playBtn.addEventListener('click', function () {
+                if (autoplayTimer) {
+                    stopAutoplay();
+                } else {
+                    startAutoplay();
+                }
+            });
+        }
+
+        doc.addEventListener('gallery:viewchange', function (event) {
+            var view = event && event.detail ? event.detail.view : currentView();
+            if (view === 'carousel') {
+                goTo(current, true);
+                window.setTimeout(function () {
+                    goTo(current, true);
+                }, 60);
+            } else {
+                stopAutoplay();
+            }
+        });
+
+        doc.addEventListener('keydown', function (event) {
+            if (!isCarousel()) {
+                return;
+            }
+            if (lightbox && !lightbox.hidden) {
+                return;
+            }
+            var tag = event.target && event.target.tagName ? event.target.tagName.toLowerCase() : '';
+            if (tag === 'input' || tag === 'textarea' || tag === 'select') {
+                return;
+            }
+            if (event.key === 'ArrowRight') {
+                next();
+            } else if (event.key === 'ArrowLeft') {
+                prev();
+            }
+        });
+
+        updateUi();
+        if (isCarousel()) {
+            goTo(0, true);
+        }
+    }
+
+    /* ------------------------------ Upload ------------------------------ */
+
+    function initUpload() {
+        var form = doc.getElementById('upload-form');
+        if (!form) {
+            return;
+        }
+
+        var dropzone = doc.getElementById('dropzone');
+        var input = doc.getElementById('file-input');
+        var queueEl = doc.getElementById('queue');
+        var submitBtn = doc.getElementById('upload-submit');
+        var statusEl = doc.getElementById('upload-status');
+        var progress = doc.getElementById('progress');
+        var progressBar = doc.getElementById('progress-bar');
+        var categoriesEl = doc.getElementById('upload-categories');
+        var newCategoryInput = doc.getElementById('new-category');
+        var createCategoryBtn = doc.getElementById('create-category');
+        var csrfInput = form.querySelector('input[name="csrf"]');
+
+        var maxBytes = parseInt(form.getAttribute('data-max-bytes'), 10) || 10485760;
+        var maxFiles = parseInt(form.getAttribute('data-max-files'), 10) || 30;
+        var queue = [];
+        var uploading = false;
+
+        function setStatus(text) {
+            if (statusEl) {
+                statusEl.textContent = text;
+            }
+        }
+
+        function removeAt(index) {
+            var file = queue[index];
+            if (file && file.previewUrl) {
+                try {
+                    URL.revokeObjectURL(file.previewUrl);
+                } catch (e) { /* ignora */ }
+            }
+            queue.splice(index, 1);
+            refreshState();
+        }
+
+        function refreshState() {
+            if (queueEl) {
+                queueEl.innerHTML = '';
+                queueEl.hidden = queue.length === 0;
+
+                queue.forEach(function (file, index) {
+                    var item = doc.createElement('div');
+                    item.className = 'queue-item';
+
+                    var thumb = doc.createElement('img');
+                    thumb.alt = '';
+                    thumb.src = file.previewUrl;
+
+                    var meta = doc.createElement('div');
+                    meta.className = 'queue-meta';
+
+                    var name = doc.createElement('span');
+                    name.className = 'queue-name';
+                    name.textContent = file.name;
+                    name.title = file.name;
+
+                    var size = doc.createElement('span');
+                    size.className = 'queue-size';
+                    size.textContent = formatBytes(file.size);
+
+                    meta.appendChild(name);
+                    meta.appendChild(size);
+
+                    var remove = doc.createElement('button');
+                    remove.type = 'button';
+                    remove.className = 'queue-remove';
+                    remove.setAttribute('aria-label', 'Remover ' + file.name);
+                    remove.textContent = '✕';
+                    remove.addEventListener('click', function () {
+                        removeAt(index);
+                    });
+
+                    item.appendChild(thumb);
+                    item.appendChild(meta);
+                    item.appendChild(remove);
+                    queueEl.appendChild(item);
+                });
+            }
+
+            if (submitBtn) {
+                submitBtn.disabled = queue.length === 0 || uploading;
+            }
+            setStatus(queue.length ? queue.length + ' arquivo(s) pronto(s) para envio' : '');
+        }
+
+        function addFiles(fileList) {
+            var incoming = Array.prototype.slice.call(fileList || []);
+            var notImage = 0;
+            var overSize = 0;
+            var overLimit = 0;
+
+            incoming.forEach(function (file) {
+                if (!file || !file.type || file.type.indexOf('image/') !== 0) {
+                    notImage++;
+                    return;
+                }
+                if (file.size > maxBytes) {
+                    overSize++;
+                    return;
+                }
+                var duplicate = queue.some(function (item) {
+                    return item.name === file.name && item.size === file.size && item.lastModified === file.lastModified;
+                });
+                if (duplicate) {
+                    return;
+                }
+                if (queue.length >= maxFiles) {
+                    overLimit++;
+                    return;
+                }
+                file.previewUrl = URL.createObjectURL(file);
+                queue.push(file);
+            });
+
+            if (notImage > 0) {
+                showToast(notImage + ' arquivo(s) ignorado(s): apenas imagens são aceitas.', 'error', 6000);
+            }
+            if (overSize > 0) {
+                showToast(overSize + ' imagem(ns) ignorada(s) por excederem ' + formatBytes(maxBytes) + '.', 'error', 6000);
+            }
+            if (overLimit > 0) {
+                showToast('Limite de ' + maxFiles + ' imagens por envio atingido.', 'error', 6000);
+            }
+            refreshState();
+        }
+
+        /* --- seleção por clique / teclado --- */
+        if (dropzone && input) {
+            dropzone.addEventListener('click', function () {
+                input.click();
+            });
+            dropzone.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    input.click();
+                }
+            });
+            input.addEventListener('change', function () {
+                addFiles(input.files);
+                input.value = '';
+            });
+        }
+
+        /* --- arrastar e soltar em qualquer lugar da página --- */
+        var overlay = null;
+        var dragDepth = 0;
+
+        function isFileDrag(event) {
+            var dt = event.dataTransfer;
+            if (!dt || !dt.types) {
+                return false;
+            }
+            return Array.prototype.indexOf.call(dt.types, 'Files') !== -1;
+        }
+
+        function showOverlay() {
+            if (!overlay) {
+                overlay = doc.createElement('div');
+                overlay.className = 'drop-overlay';
+                overlay.textContent = 'Solte as imagens para enviar';
+                doc.body.appendChild(overlay);
+            }
+            if (dropzone) {
+                dropzone.classList.add('is-dragover');
+            }
+        }
+
+        function hideOverlay() {
+            if (overlay) {
+                overlay.remove();
+                overlay = null;
+            }
+            if (dropzone) {
+                dropzone.classList.remove('is-dragover');
+            }
+        }
+
+        window.addEventListener('dragenter', function (event) {
+            if (!isFileDrag(event)) {
+                return;
+            }
+            event.preventDefault();
+            dragDepth++;
+            showOverlay();
+        });
+
+        window.addEventListener('dragover', function (event) {
+            if (!isFileDrag(event)) {
+                return;
+            }
+            event.preventDefault();
+            if (event.dataTransfer) {
+                event.dataTransfer.dropEffect = 'copy';
+            }
+        });
+
+        window.addEventListener('dragleave', function (event) {
+            if (!isFileDrag(event)) {
+                return;
+            }
+            dragDepth = Math.max(0, dragDepth - 1);
+            if (dragDepth === 0) {
+                hideOverlay();
+            }
+        });
+
+        window.addEventListener('drop', function (event) {
+            if (!isFileDrag(event)) {
+                return;
+            }
+            event.preventDefault();
+            dragDepth = 0;
+            hideOverlay();
+            addFiles(event.dataTransfer.files);
+            if (dropzone && typeof dropzone.scrollIntoView === 'function') {
+                dropzone.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        });
+
+        /* --- criação rápida de categoria --- */
+        function ensureCategoryChip(category, check) {
+            if (!categoriesEl) {
+                return;
+            }
+            var existing = categoriesEl.querySelector('input[name="categories[]"][value="' + category.id + '"]');
+            if (existing) {
+                if (check) {
+                    existing.checked = true;
+                }
+                return;
+            }
+
+            var label = doc.createElement('label');
+            label.className = 'chip chip-toggle';
+
+            var checkbox = doc.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.name = 'categories[]';
+            checkbox.value = String(category.id);
+            checkbox.checked = !!check;
+
+            var text = doc.createElement('span');
+            text.textContent = category.name;
+
+            label.appendChild(checkbox);
+            label.appendChild(text);
+
+            var note = doc.getElementById('no-categories-note');
+            if (note) {
+                categoriesEl.insertBefore(label, note);
+                note.hidden = true;
+            } else {
+                categoriesEl.appendChild(label);
+            }
+        }
+
+        function createCategory() {
+            if (!newCategoryInput || !createCategoryBtn) {
+                return;
+            }
+            var name = newCategoryInput.value.trim();
+            if (!name) {
+                newCategoryInput.focus();
+                return;
+            }
+
+            createCategoryBtn.disabled = true;
+
+            var body = new FormData();
+            body.append('csrf', csrfInput ? csrfInput.value : '');
+            body.append('action', 'create_category');
+            body.append('name', name);
+
+            fetch(form.getAttribute('action') || 'upload.php', { method: 'POST', body: body })
+                .then(function (response) {
+                    return response.json();
+                })
+                .then(function (data) {
+                    if (!data || !data.ok) {
+                        throw new Error((data && data.error) || 'Não foi possível criar a categoria.');
+                    }
+                    ensureCategoryChip(data.category, true);
+                    newCategoryInput.value = '';
+                    showToast('Categoria "' + data.category.name + '" pronta para uso.', 'success', 4000);
+                })
+                .catch(function (error) {
+                    showToast(error && error.message ? error.message : 'Falha ao criar a categoria.', 'error', 6000);
+                })
+                .then(function () {
+                    createCategoryBtn.disabled = false;
+                });
+        }
+
+        if (createCategoryBtn) {
+            createCategoryBtn.addEventListener('click', createCategory);
+        }
+        if (newCategoryInput) {
+            newCategoryInput.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    createCategory();
+                }
+            });
+        }
+
+        /* --- envio via XHR (com barra de progresso) --- */
+        function setUploading(state) {
+            uploading = state;
+            if (submitBtn) {
+                submitBtn.disabled = state || queue.length === 0;
+            }
+            if (progress) {
+                progress.hidden = !state;
+            }
+            if (!state && progressBar) {
+                progressBar.style.width = '0%';
+            }
+        }
+
+        form.addEventListener('submit', function (event) {
+            event.preventDefault();
+            if (uploading || queue.length === 0) {
+                return;
+            }
+
+            var payload = new FormData();
+            payload.append('csrf', csrfInput ? csrfInput.value : '');
+
+            if (newCategoryInput && newCategoryInput.value.trim() !== '') {
+                payload.append('new_category', newCategoryInput.value.trim());
+            }
+            if (categoriesEl) {
+                Array.prototype.forEach.call(
+                    categoriesEl.querySelectorAll('input[name="categories[]"]:checked'),
+                    function (checkbox) {
+                        payload.append('categories[]', checkbox.value);
+                    }
+                );
+            }
+            queue.forEach(function (file) {
+                payload.append('files[]', file, file.name);
+            });
+
+            var xhr = new XMLHttpRequest();
+            xhr.open('POST', form.getAttribute('action') || 'upload.php', true);
+            if (csrfInput) {
+                xhr.setRequestHeader('X-CSRF-Token', csrfInput.value);
+            }
+
+            setUploading(true);
+            setStatus('Enviando ' + queue.length + ' arquivo(s)...');
+
+            xhr.upload.addEventListener('progress', function (progressEvent) {
+                if (!progressEvent.lengthComputable) {
+                    return;
+                }
+                var pct = Math.round((progressEvent.loaded / progressEvent.total) * 100);
+                if (progressBar) {
+                    progressBar.style.width = pct + '%';
+                }
+                setStatus('Enviando... ' + pct + '%');
+            });
+
+            xhr.addEventListener('load', function () {
+                var response = null;
+                try {
+                    response = JSON.parse(xhr.responseText);
+                } catch (err) {
+                    response = null;
+                }
+
+                if (xhr.status >= 200 && xhr.status < 300 && response && response.ok) {
+                    var message = response.uploaded.length + ' imagem(ns) enviada(s) com sucesso.';
+                    if (response.failures && response.failures.length) {
+                        message += ' ' + response.failures.length + ' arquivo(s) ignorado(s).';
+                    }
+                    try {
+                        window.sessionStorage.setItem('gallery.flash', JSON.stringify({ type: 'success', message: message }));
+                    } catch (err) { /* ignora */ }
+                    window.location.reload();
+                    return;
+                }
+
+                setUploading(false);
+                refreshState();
+                showToast(
+                    (response && response.error) || ('Falha no envio (HTTP ' + xhr.status + ').'),
+                    'error',
+                    8000
+                );
+            });
+
+            xhr.addEventListener('error', function () {
+                setUploading(false);
+                refreshState();
+                showToast('Erro de rede ao enviar as imagens. Verifique se o servidor está ativo.', 'error', 8000);
+            });
+
+            xhr.addEventListener('abort', function () {
+                setUploading(false);
+                refreshState();
+            });
+
+            xhr.send(payload);
+        });
+
+        refreshState();
+    }
+
+    /* ------------------------------ Imagens quebradas ------------------- */
+
+    function resetImageState(image) {
+        if (!image) {
+            return;
+        }
+        image.classList.remove('is-broken');
+        delete image.dataset.fallback;
+
+        var holder = image.parentElement;
+        if (holder) {
+            holder.classList.remove('has-broken-image');
+            holder.removeAttribute('data-fallback');
+        }
+    }
+
+    function markBrokenImage(image) {
+        if (!image || image.dataset.fallback === '1') {
+            return;
+        }
+        image.dataset.fallback = '1';
+        image.classList.add('is-broken');
+
+        var holder = image.parentElement;
+        if (holder) {
+            holder.classList.add('has-broken-image');
+            holder.setAttribute('data-fallback', 'Imagem indisponível');
+        }
+    }
+
+    function initImageFallbacks() {
+        // O evento "error" de elementos <img> não borbulha, então o listener
+        // precisa ser registrado na fase de captura para alcançar a galeria,
+        // o painel de administração e o lightbox.
+        doc.addEventListener('error', function (event) {
+            var target = event.target;
+            if (target && target.tagName === 'IMG') {
+                markBrokenImage(target);
+            }
+        }, true);
+    }
+
+    /* ------------------------------ Inicialização ----------------------- */
+
+    function init() {
+        initToasts();
+        initConfirmForms();
+        initImageFallbacks();
+        initViewToggle();
+        initLightbox();
+        initCarousel();
+        initUpload();
+    }
+
+    if (doc.readyState === 'loading') {
+        doc.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
+})();
+
+

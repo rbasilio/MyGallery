@@ -1,0 +1,8 @@
+# Deploy local (contém credenciais do servidor) — nunca versionar
+/deploy-sftp.py
+/deploy-sftp*.py
+/deploy*.local.*
+
+# Dados de execução (categorias, imagens e arquivos enviados)
+/data/
+/uploads/
