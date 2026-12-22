@@ -915,12 +915,55 @@
         }, true);
     }
 
+    /* ------------------------------ Menu de categorias ------------------ */
+
+    function initNavMenus() {
+        var menus = doc.querySelectorAll('.nav-menu');
+        if (!menus.length) {
+            return;
+        }
+
+        Array.prototype.forEach.call(menus, function (menu) {
+            /* Apenas um menu aberto por vez. */
+            menu.addEventListener('toggle', function () {
+                if (!menu.open) {
+                    return;
+                }
+                Array.prototype.forEach.call(menus, function (other) {
+                    if (other !== menu) {
+                        other.open = false;
+                    }
+                });
+            });
+
+            var summary = menu.querySelector('summary');
+            if (summary) {
+                summary.addEventListener('keydown', function (event) {
+                    if (event.key === 'Escape' && menu.open) {
+                        menu.open = false;
+                        summary.focus();
+                    }
+                });
+            }
+        });
+
+        /* Fecha ao clicar fora do menu. */
+        doc.addEventListener('click', function (event) {
+            Array.prototype.forEach.call(menus, function (menu) {
+                if (menu.open && !menu.contains(event.target)) {
+                    menu.open = false;
+                }
+            });
+        });
+    }
+
     /* ------------------------------ Inicialização ----------------------- */
 
     function init() {
         initToasts();
         initConfirmForms();
         initImageFallbacks();
+        initNavMenus();
         initViewToggle();
         initLightbox();
         initCarousel();
