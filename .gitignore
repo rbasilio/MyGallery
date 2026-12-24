@@ -9,3 +9,7 @@
 
 # Credenciais do login com Google (copie de inc/google-oauth.local.example.php)
 /inc/google-oauth.local.php
+
+# Credenciais baixadas do Google Cloud (client_secret_*.json) — nunca versionar
+/json/
+/client_secret*.json
