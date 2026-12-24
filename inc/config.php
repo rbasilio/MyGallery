@@ -40,7 +40,7 @@ const LOGIN_PAGE = 'login.php';
  * Depois disso, a lista é gerenciada pela tela "Acessos" (emails.php).
  */
 const BOOTSTRAP_AUTHORIZED_EMAILS = [
-    'jricardo.lbasilio@gmail.com',
+    'jricardo.basilio@gmail.com',
 ];
 
 /**

@@ -19,7 +19,7 @@ Categorias e imagens ficam em um único arquivo `data/gallery.json`, com esta es
     "next_email_id": 2,
     "categories": [{ "id": 1, "name": "Viagens", "created_at": "2026-12-22T11:20:31-03:00" }],
     "images": [{ "id": 1, "filename": "7ffae8....png", "original_name": "foto.png", "mime": "image/png", "size": 1234, "width": 4, "height": 4, "created_at": "...", "categories": [1] }],
-    "authorized_emails": [{ "id": 1, "email": "jricardo.lbasilio@gmail.com", "created_at": "2026-12-22T11:20:31-03:00" }]
+    "authorized_emails": [{ "id": 1, "email": "jricardo.basilio@gmail.com", "created_at": "2026-12-22T11:20:31-03:00" }]
 }
 ```
 
@@ -76,7 +76,7 @@ usa o botão **Sair** da topbar (`logout.php`, POST + CSRF).
 
 ### Primeiro acesso
 
-`inc/config.php` define `BOOTSTRAP_AUTHORIZED_EMAILS = ['jricardo.lbasilio@gmail.com']` — é a única
+`inc/config.php` define `BOOTSTRAP_AUTHORIZED_EMAILS = ['jricardo.basilio@gmail.com']` — é a única
 conta autorizada quando o `gallery.json` ainda não tem a lista. Os demais acessos são cadastrados
 na tela **Acessos** (`emails.php`): incluir, alterar e excluir e-mails (não é possível alterar nem
 excluir o e-mail da própria conta). Se a conta logada for removida da lista, a sessão é encerrada
@@ -132,6 +132,6 @@ Todos os ajustes ficam em `inc/config.php`:
 | `TIMEZONE`             | `America/Sao_Paulo`             | Fuso usado nas datas exibidas                |
 | `STORE_FILE`           | `data/gallery.json`             | Arquivo onde os dados são gravados           |
 | `LOGIN_PAGE`           | `login.php`                     | Página de login usada nos redirecionamentos  |
-| `BOOTSTRAP_AUTHORIZED_EMAILS` | `jricardo.lbasilio@gmail.com` | Contas autorizadas quando o JSON é criado |
+| `BOOTSTRAP_AUTHORIZED_EMAILS` | `jricardo.basilio@gmail.com` | Contas autorizadas quando o JSON é criado |
 
 Os limites do `php.ini` (`upload_max_filesize` e `post_max_size`) precisam ser compatíveis com o total do lote — o `upload.php` avisa quando o lote excede o `post_max_size`.
