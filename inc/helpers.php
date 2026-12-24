@@ -10,6 +10,21 @@ function e(?string $value): string
     return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+/**
+ * Detecta se a requisição atual usa HTTPS (inclusive atrás de proxy reverso).
+ */
+function request_is_https(): bool
+{
+    if (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off') {
+        return true;
+    }
+    if (strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https') {
+        return true;
+    }
+
+    return ((int) ($_SERVER['SERVER_PORT'] ?? 0)) === 443;
+}
+
 function start_session(): void
 {
     if (session_status() === PHP_SESSION_ACTIVE) {
@@ -19,6 +34,7 @@ function start_session(): void
     session_set_cookie_params([
         'httponly' => true,
         'samesite' => 'Lax',
+        'secure'   => request_is_https(),
     ]);
     session_start();
 }

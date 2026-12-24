@@ -12,6 +12,7 @@ function render_header(string $title, string $active = ''): void
     $navCategories     = all_categories();
     $navTotalImages    = count_images();
     $navActiveCategory = isset($_GET['category']) ? (int) $_GET['category'] : 0;
+    $navUser           = current_user();
     ?>
 <!DOCTYPE html>
 <html lang="pt-BR" data-view="grid">
@@ -62,10 +63,24 @@ function render_header(string $title, string $active = ''): void
         </details>
 
         <a class="nav-link<?= $active === 'admin' ? ' is-active' : '' ?>" href="admin.php">Gerenciar</a>
+        <a class="nav-link<?= $active === 'emails' ? ' is-active' : '' ?>" href="emails.php">Acessos</a>
         <a class="nav-link nav-link-cta" href="index.php#upload-panel">
             <span aria-hidden="true">⇧</span> Enviar imagens
         </a>
     </nav>
+
+    <?php if ($navUser !== null): ?>
+        <div class="nav-account" aria-label="Conta conectada">
+            <span class="nav-account-email" title="<?= e($navUser['email']) ?>">
+                <span class="nav-account-dot" aria-hidden="true"></span>
+                <span class="nav-account-name"><?= e($navUser['email']) ?></span>
+            </span>
+            <form method="post" action="logout.php" class="nav-logout">
+                <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                <button class="btn btn-ghost btn-sm" type="submit">Sair</button>
+            </form>
+        </div>
+    <?php endif; ?>
 </header>
 
 <main class="container">

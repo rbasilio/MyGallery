@@ -3,6 +3,9 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/inc/bootstrap.php';
 
+/* Envio de imagens exige sessão autenticada (resposta JSON, não redirect). */
+require_login(true);
+
 /**
  * Converte valores do php.ini ("8M", "1G", ...) em bytes.
  */

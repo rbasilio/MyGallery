@@ -4,6 +4,8 @@ declare(strict_types=1);
 require_once __DIR__ . '/inc/bootstrap.php';
 require_once __DIR__ . '/inc/layout.php';
 
+require_login();
+
 /* --------------------------------------------------------------------------
  * Ações (POST) — sempre redirecionam de volta para admin.php (padrão PRG)
  * ----------------------------------------------------------------------- */

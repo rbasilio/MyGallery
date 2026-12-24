@@ -151,6 +151,44 @@ body {
     background: var(--accent-soft);
 }
 
+/* --- conta conectada (e-mail + sair) --- */
+.nav-account {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding-left: 12px;
+    border-left: 1px solid var(--border);
+}
+
+.nav-account-email {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 240px;
+    min-width: 0;
+    font-size: 0.8rem;
+    color: var(--muted);
+}
+
+.nav-account-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.nav-account-dot {
+    flex: 0 0 auto;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--success);
+    box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.16);
+}
+
+.nav-logout {
+    margin: 0;
+}
+
 /* --- menu suspenso de categorias --- */
 .nav-menu {
     position: relative;
@@ -446,7 +484,8 @@ body {
 
 /* ------------------------------ Formulários ----------------------------- */
 
-input[type="text"] {
+input[type="text"],
+input[type="email"] {
     background: var(--surface);
     border: 1px solid var(--border-strong);
     color: var(--text);
@@ -458,14 +497,23 @@ input[type="text"] {
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-input[type="text"]::placeholder {
+input[type="text"]::placeholder,
+input[type="email"]::placeholder {
     color: var(--muted);
 }
 
-input[type="text"]:focus {
+input[type="text"]:focus,
+input[type="email"]:focus {
     outline: none;
     border-color: var(--accent);
     box-shadow: var(--focus);
+}
+
+input[type="email"]:disabled {
+    color: var(--muted);
+    background: var(--surface-2);
+    border-color: var(--border);
+    cursor: not-allowed;
 }
 
 select {
@@ -499,7 +547,8 @@ select option {
     gap: 10px;
 }
 
-.inline-form input[type="text"] {
+.inline-form input[type="text"],
+.inline-form input[type="email"] {
     flex: 1 1 200px;
 }
 
@@ -1295,12 +1344,135 @@ select option {
     background: var(--surface-2);
 }
 
+/* ------------------------------ Acessos --------------------------------- */
+
+.email-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 18px;
+}
+
+.email-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+}
+
+.email-row-form.inline-form {
+    flex: 1 1 320px;
+}
+
+.email-row .count {
+    font-size: 0.75rem;
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+.email-row > form:not(.email-row-form) {
+    margin: 0;
+}
+
+/* ------------------------------ Login ----------------------------------- */
+
+.auth-page {
+    display: grid;
+    place-items: center;
+    min-height: 100vh;
+    padding: clamp(20px, 5vw, 48px);
+}
+
+.auth-card {
+    position: relative;
+    width: min(100%, 460px);
+    padding: clamp(22px, 4vw, 34px);
+    text-align: center;
+}
+
+.auth-card h1 {
+    margin: 14px 0 8px;
+    font-size: clamp(1.25rem, 2.6vw, 1.55rem);
+}
+
+.auth-card .muted {
+    margin: 0 0 18px;
+}
+
+.auth-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    color: var(--text);
+}
+
+.auth-google {
+    width: 100%;
+    justify-content: center;
+    gap: 10px;
+    padding: 12px 18px;
+    font-size: 0.95rem;
+}
+
+.auth-google-icon {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 auto;
+}
+
+.auth-card .toasts {
+    position: static;
+    margin-bottom: 16px;
+    align-items: stretch;
+}
+
+.auth-setup {
+    padding: 14px 16px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    background: var(--surface-2);
+    text-align: left;
+}
+
+.auth-setup p {
+    margin: 0 0 8px;
+}
+
+.auth-code {
+    font-family: "Cascadia Code", Consolas, "Courier New", monospace;
+    font-size: 0.8rem;
+    color: var(--accent);
+}
+
+.auth-code-block {
+    display: block;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    word-break: break-all;
+}
+
 /* ------------------------------ Responsivo ------------------------------ */
 
 @media (max-width: 720px) {
     .topbar {
         flex-wrap: wrap;
         row-gap: 10px;
+    }
+
+    .nav-account {
+        padding-left: 0;
+        border-left: 0;
+    }
+
+    .nav-account-email {
+        max-width: 160px;
     }
 
     .gallery .track {

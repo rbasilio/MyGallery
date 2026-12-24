@@ -6,3 +6,6 @@
 # Dados de execução (categorias, imagens e arquivos enviados)
 /data/
 /uploads/
+
+# Credenciais do login com Google (copie de inc/google-oauth.local.example.php)
+/inc/google-oauth.local.php

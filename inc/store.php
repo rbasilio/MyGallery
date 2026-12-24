@@ -4,15 +4,17 @@ declare(strict_types=1);
 /**
  * Persistência em arquivo JSON (substitui o banco SQLite).
  *
- * Todos os dados (categorias e imagens) ficam em um único arquivo
- * (STORE_FILE, por padrão "data/gallery.json"):
+ * Todos os dados (categorias, imagens e contas autorizadas) ficam em um único
+ * arquivo (STORE_FILE, por padrão "data/gallery.json"):
  *
  * {
  *     "version": 1,
  *     "next_category_id": 3,
  *     "next_image_id": 4,
+ *     "next_email_id": 2,
  *     "categories": [ { "id": 1, "name": "Viagens", "created_at": "..." } ],
- *     "images":     [ { "id": 1, "filename": "...", "categories": [1, 2], ... } ]
+ *     "images":     [ { "id": 1, "filename": "...", "categories": [1, 2], ... } ],
+ *     "authorized_emails": [ { "id": 1, "email": "...", "created_at": "..." } ]
  * }
  *
  * A leitura usa bloqueio compartilhado (LOCK_SH) e a escrita usa bloqueio
@@ -23,18 +25,97 @@ declare(strict_types=1);
 const STORE_VERSION = 1;
 
 /**
+ * Lista inicial de contas autorizadas, usada apenas quando o arquivo de dados
+ * ainda não possui a chave "authorized_emails" (primeira execução ou arquivo
+ * removido). Depois disso a lista é gerenciada pela tela "Acessos".
+ *
+ * @return array<int, array{id:int, email:string, created_at:string}>
+ */
+function store_bootstrap_emails(): array
+{
+    $emails = [];
+    $id     = 1;
+
+    foreach ((array) BOOTSTRAP_AUTHORIZED_EMAILS as $email) {
+        $email = strtolower(trim((string) $email));
+        if ($email === '') {
+            continue;
+        }
+        $emails[] = [
+            'id'         => $id++,
+            'email'      => $email,
+            'created_at' => date('c'),
+        ];
+    }
+
+    return $emails;
+}
+
+/**
+ * Normaliza a lista de contas autorizadas: e-mails em minúsculas, sem
+ * duplicatas e com IDs únicos positivos.
+ *
+ * @param array<int|string, mixed> $rows
+ * @return array<int, array{id:int, email:string, created_at:string}>
+ */
+function store_normalize_emails(array $rows): array
+{
+    $emails     = [];
+    $usedIds    = [];
+    $usedEmails = [];
+
+    foreach ($rows as $row) {
+        if (!is_array($row) || !isset($row['email'])) {
+            continue;
+        }
+
+        $email = strtolower(trim((string) $row['email']));
+        if ($email === '' || isset($usedEmails[$email])) {
+            continue;
+        }
+        $usedEmails[$email] = true;
+
+        $id = (int) ($row['id'] ?? 0);
+        if ($id <= 0 || isset($usedIds[$id])) {
+            $id = 0; // recebe um ID novo no final
+        } else {
+            $usedIds[$id] = true;
+        }
+
+        $emails[] = [
+            'id'         => $id,
+            'email'      => $email,
+            'created_at' => (string) ($row['created_at'] ?? date('c')),
+        ];
+    }
+
+    $nextId = $usedIds === [] ? 1 : max(array_keys($usedIds)) + 1;
+    foreach ($emails as $index => $row) {
+        if ($row['id'] <= 0) {
+            $emails[$index]['id'] = $nextId++;
+        }
+    }
+
+    return $emails;
+}
+
+/**
  * Estrutura inicial do arquivo de dados.
  *
  * @return array<string, mixed>
  */
 function store_defaults(): array
 {
+    $emails = store_bootstrap_emails();
+
     return [
-        'version'          => STORE_VERSION,
-        'next_category_id' => 1,
-        'next_image_id'    => 1,
-        'categories'       => [],
-        'images'           => [],
+        'version'           => STORE_VERSION,
+        'next_category_id'  => 1,
+        'next_image_id'     => 1,
+        'next_email_id'     => count($emails) + 1,
+        'categories'        => [],
+        'images'            => [],
+        'authorized_emails' => $emails,
     ];
 }
 
@@ -152,15 +233,27 @@ function store_normalize(array $data): array
         ];
     }
 
+    // Arquivos anteriores ao login com Google não têm a chave: nesse caso a
+    // lista inicial é semeada. Uma lista vazia (todas as contas removidas) é
+    // preservada como está.
+    $emails = store_normalize_emails(
+        array_key_exists('authorized_emails', $data)
+            ? (array) $data['authorized_emails']
+            : store_bootstrap_emails()
+    );
+
     $maxCategoryId = $categories !== [] ? max(array_column($categories, 'id')) : 0;
     $maxImageId    = $images !== [] ? max(array_column($images, 'id')) : 0;
+    $maxEmailId    = $emails !== [] ? max(array_column($emails, 'id')) : 0;
 
     return [
-        'version'          => STORE_VERSION,
-        'next_category_id' => max((int) ($data['next_category_id'] ?? 1), $maxCategoryId + 1),
-        'next_image_id'    => max((int) ($data['next_image_id'] ?? 1), $maxImageId + 1),
-        'categories'       => $categories,
-        'images'           => $images,
+        'version'           => STORE_VERSION,
+        'next_category_id'  => max((int) ($data['next_category_id'] ?? 1), $maxCategoryId + 1),
+        'next_image_id'     => max((int) ($data['next_image_id'] ?? 1), $maxImageId + 1),
+        'next_email_id'     => max((int) ($data['next_email_id'] ?? 1), $maxEmailId + 1),
+        'categories'        => $categories,
+        'images'            => $images,
+        'authorized_emails' => $emails,
     ];
 }
 
