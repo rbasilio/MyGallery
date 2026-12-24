@@ -514,6 +514,52 @@ body {
     border-radius: 9px;
 }
 
+.btn-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border-radius: 9px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn-icon svg {
+    display: block;
+    width: 18px;
+    height: 18px;
+}
+
+.btn-icon:hover:not(:disabled) {
+    background: var(--surface-2);
+    border-color: var(--muted);
+}
+
+.btn-icon:focus-visible {
+    outline: none;
+    box-shadow: var(--focus);
+}
+
+.btn-icon:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.btn-icon-danger {
+    border-color: rgba(255, 128, 128, 0.35);
+    color: var(--danger);
+}
+
+.btn-icon-danger:hover:not(:disabled) {
+    background: var(--danger-soft);
+    border-color: var(--danger);
+}
+
 /* ------------------------------ Formulários ----------------------------- */
 
 input[type="text"],
@@ -1498,6 +1544,18 @@ select option {
 
 /* ------------------------------ Links salvos ---------------------------- */
 
+.links-head {
+    margin-bottom: 2px;
+}
+
+.links-panel {
+    margin-top: 22px;
+}
+
+.links-panel .panel-head {
+    margin-bottom: 10px;
+}
+
 .links-form {
     display: flex;
     flex-direction: column;
@@ -1678,7 +1736,7 @@ select option {
 }
 
 .link-delete-form {
-    margin: 0;
+    margin: 0 0 0 auto;
 }
 
 /* ------------------------------ Responsivo ------------------------------ */

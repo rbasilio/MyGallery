@@ -95,13 +95,15 @@ return [
     'links.new_category_placeholder'   => 'New category (e.g. Social media)',
     'links.create_category'            => '+ Create category',
     'links.add'                        => 'Save link',
+    'links.add_title'                  => 'Add a new link',
     'links.filter_aria'                => 'Filter links by category',
     'links.empty_title'                => 'No saved links yet',
-    'links.empty_category'             => 'This category has no links yet. Paste a link in the form above or choose another category.',
-    'links.empty_all'                  => 'Paste your first link in the form above to start your collection.',
+    'links.empty_category'             => 'This category has no links yet. Paste a link in the form below or choose another category.',
+    'links.empty_all'                  => 'Paste your first link in the form below to start your collection.',
     'links.thumbnail_alt'              => 'Thumbnail of :title',
     'links.open_aria'                  => 'Open :title in a new tab',
     'links.confirm_delete'             => 'Delete the link ":title"? The saved thumbnail and icon will also be removed.',
+    'links.delete_aria'                => 'Delete :title',
     'links.reason_fetch'               => 'site unavailable or without data',
 
     /* ------------------------------ Access (emails.php) ------------------ */

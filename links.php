@@ -135,51 +135,10 @@ $csrf       = csrf_token();
 render_header(t('links.title'), 'links');
 ?>
 
-<section class="panel">
-    <div class="panel-head">
-        <h1><?= e(t('links.title')) ?></h1>
-        <p class="muted"><?= e(t('links.intro')) ?></p>
-    </div>
-
-    <form id="links-form" class="links-form" method="post" action="links.php">
-        <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
-        <input type="hidden" name="action" value="add_link">
-        <?php if ($activeCategory > 0): ?>
-            <input type="hidden" name="return_category" value="<?= $activeCategory ?>">
-        <?php endif; ?>
-
-        <div class="links-url-row">
-            <label class="links-url-label" for="link-url"><?= e(t('links.url_label')) ?></label>
-            <input type="text" id="link-url" name="url" maxlength="2000" required autocomplete="off"
-                   inputmode="url" spellcheck="false" placeholder="<?= e(t('links.url_placeholder')) ?>">
-        </div>
-
-        <fieldset class="category-picker">
-            <legend><?= e(t('links.categories_label')) ?></legend>
-            <div class="chips" id="links-categories">
-                <?php foreach ($categories as $category): ?>
-                    <label class="chip chip-toggle">
-                        <input type="checkbox" name="categories[]" value="<?= $category['id'] ?>"
-                            <?= $activeCategory === $category['id'] ? 'checked' : '' ?>>
-                        <span><?= e($category['name']) ?></span>
-                    </label>
-                <?php endforeach; ?>
-                <span class="muted small" id="links-no-categories"<?= $categories ? ' hidden' : '' ?>>
-                    <?= e(t('upload.no_categories')) ?>
-                </span>
-            </div>
-            <div class="inline-form">
-                <input type="text" id="links-new-category" maxlength="40" placeholder="<?= e(t('links.new_category_placeholder')) ?>" autocomplete="off">
-                <button type="button" class="btn btn-ghost" id="links-create-category"><?= e(t('links.create_category')) ?></button>
-            </div>
-        </fieldset>
-
-        <div class="links-actions">
-            <button type="submit" class="btn btn-primary" id="links-submit"
-                    data-fetching-label="<?= e(t('js.link_fetching')) ?>"><?= e(t('links.add')) ?></button>
-        </div>
-    </form>
-</section>
+<header class="panel-head links-head">
+    <h1><?= e(t('links.title')) ?></h1>
+    <p class="muted"><?= e(t('links.intro')) ?></p>
+</header>
 
 <div class="toolbar links-toolbar">
     <div class="filters" role="navigation" aria-label="<?= e(t('links.filter_aria')) ?>">
@@ -260,7 +219,14 @@ render_header(t('links.title'), 'links');
                                         </option>
                                     <?php endforeach; ?>
                                 </select>
-                                <button class="btn btn-ghost btn-sm" type="submit"><?= e(t('gallery.change_category')) ?></button>
+                                <button class="btn-icon" type="submit"
+                                        title="<?= e(t('gallery.change_category')) ?>"
+                                        aria-label="<?= e(t('gallery.change_category')) ?>">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                        <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>
+                                    </svg>
+                                </button>
                             </form>
                         <?php endif; ?>
 
@@ -272,7 +238,14 @@ render_header(t('links.title'), 'links');
                             <?php if ($activeCategory > 0): ?>
                                 <input type="hidden" name="return_category" value="<?= $activeCategory ?>">
                             <?php endif; ?>
-                            <button class="btn btn-danger btn-sm" type="submit"><?= e(t('common.delete')) ?></button>
+                            <button class="btn-icon btn-icon-danger" type="submit"
+                                    title="<?= e(t('common.delete')) ?>"
+                                    aria-label="<?= e(t('links.delete_aria', ['title' => $link['title']])) ?>">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                     stroke-linecap="round" aria-hidden="true" focusable="false">
+                                    <path d="M18 6L6 18M6 6l12 12"/>
+                                </svg>
+                            </button>
                         </form>
                     </div>
                 </div>
@@ -280,6 +253,51 @@ render_header(t('links.title'), 'links');
         <?php endforeach; ?>
     </div>
 <?php endif; ?>
+
+<section class="panel links-panel">
+    <div class="panel-head">
+        <h2><?= e(t('links.add_title')) ?></h2>
+    </div>
+
+    <form id="links-form" class="links-form" method="post" action="links.php">
+        <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
+        <input type="hidden" name="action" value="add_link">
+        <?php if ($activeCategory > 0): ?>
+            <input type="hidden" name="return_category" value="<?= $activeCategory ?>">
+        <?php endif; ?>
+
+        <div class="links-url-row">
+            <label class="links-url-label" for="link-url"><?= e(t('links.url_label')) ?></label>
+            <input type="text" id="link-url" name="url" maxlength="2000" required autocomplete="off"
+                   inputmode="url" spellcheck="false" placeholder="<?= e(t('links.url_placeholder')) ?>">
+        </div>
+
+        <fieldset class="category-picker">
+            <legend><?= e(t('links.categories_label')) ?></legend>
+            <div class="chips" id="links-categories">
+                <?php foreach ($categories as $category): ?>
+                    <label class="chip chip-toggle">
+                        <input type="checkbox" name="categories[]" value="<?= $category['id'] ?>"
+                            <?= $activeCategory === $category['id'] ? 'checked' : '' ?>>
+                        <span><?= e($category['name']) ?></span>
+                    </label>
+                <?php endforeach; ?>
+                <span class="muted small" id="links-no-categories"<?= $categories ? ' hidden' : '' ?>>
+                    <?= e(t('upload.no_categories')) ?>
+                </span>
+            </div>
+            <div class="inline-form">
+                <input type="text" id="links-new-category" maxlength="40" placeholder="<?= e(t('links.new_category_placeholder')) ?>" autocomplete="off">
+                <button type="button" class="btn btn-ghost" id="links-create-category"><?= e(t('links.create_category')) ?></button>
+            </div>
+        </fieldset>
+
+        <div class="links-actions">
+            <button type="submit" class="btn btn-primary" id="links-submit"
+                    data-fetching-label="<?= e(t('js.link_fetching')) ?>"><?= e(t('links.add')) ?></button>
+        </div>
+    </form>
+</section>
 
 <?php render_footer(); ?>
 

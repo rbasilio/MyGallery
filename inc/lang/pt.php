@@ -95,13 +95,15 @@ return [
     'links.new_category_placeholder'   => 'Nova categoria (ex.: Redes sociais)',
     'links.create_category'            => '+ Criar categoria',
     'links.add'                        => 'Salvar link',
+    'links.add_title'                  => 'Adicionar novo link',
     'links.filter_aria'                => 'Filtrar links por categoria',
     'links.empty_title'                => 'Nenhum link salvo ainda',
-    'links.empty_category'             => 'Esta categoria ainda não possui links. Cole um link no formulário acima ou escolha outra categoria.',
-    'links.empty_all'                  => 'Cole o primeiro link no formulário acima para começar sua coleção.',
+    'links.empty_category'             => 'Esta categoria ainda não possui links. Cole um link no formulário abaixo ou escolha outra categoria.',
+    'links.empty_all'                  => 'Cole o primeiro link no formulário abaixo para começar sua coleção.',
     'links.thumbnail_alt'              => 'Miniatura de :title',
     'links.open_aria'                  => 'Abrir :title em nova aba',
     'links.confirm_delete'             => 'Excluir o link ":title"? A miniatura e o ícone salvos também serão removidos.',
+    'links.delete_aria'                => 'Excluir :title',
     'links.reason_fetch'               => 'site indisponível ou sem dados',
 
     /* ------------------------------ Acessos (emails.php) ----------------- */
