@@ -108,7 +108,7 @@ return [
 
     /* ------------------------------ Acessos (emails.php) ----------------- */
     'emails.title'                     => 'E-mails autorizados',
-    'emails.intro'                     => 'Somente contas Google com um dos e-mails abaixo conseguem entrar na galeria. Você não pode alterar nem remover o e-mail da sua própria conta.',
+    'emails.intro'                     => 'Somente contas Google com um dos e-mails abaixo conseguem entrar na galeria. Cada conta tem a sua própria galeria: categorias, imagens e links salvos são separados por usuário. Você não pode alterar nem remover o e-mail da sua própria conta.',
     'emails.placeholder'               => 'nome@gmail.com',
     'emails.new_aria'                  => 'Novo e-mail autorizado',
     'emails.add_button'                => 'Autorizar e-mail',

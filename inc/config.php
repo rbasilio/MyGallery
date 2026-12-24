@@ -23,6 +23,13 @@ define('DATA_DIR', APP_ROOT . DIRECTORY_SEPARATOR . 'data');
 define('UPLOAD_DIR', APP_ROOT . DIRECTORY_SEPARATOR . 'uploads');
 define('STORE_FILE', DATA_DIR . DIRECTORY_SEPARATOR . 'gallery.json');
 
+/**
+ * Dados por usuário: cada conta autorizada tem o seu próprio arquivo
+ * (data/users/<sha1 do e-mail>.json) com categorias, imagens e links salvos.
+ */
+const STORE_USERS_DIRNAME = 'users';
+define('STORE_USERS_DIR', DATA_DIR . DIRECTORY_SEPARATOR . STORE_USERS_DIRNAME);
+
 /** Tamanho máximo por arquivo (bytes). */
 define('MAX_UPLOAD_BYTES', 10 * 1024 * 1024); // 10 MB
 

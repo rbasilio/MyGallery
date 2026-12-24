@@ -108,7 +108,7 @@ return [
 
     /* ------------------------------ Access (emails.php) ------------------ */
     'emails.title'                     => 'Authorized e-mails',
-    'emails.intro'                     => 'Only Google accounts with one of the e-mails below can sign in to the gallery. You cannot change or remove the e-mail of your own account.',
+    'emails.intro'                     => 'Only Google accounts with one of the e-mails below can sign in to the gallery. Each account has its own gallery: categories, images and saved links are kept separately per user. You cannot change or remove the e-mail of your own account.',
     'emails.placeholder'               => 'name@gmail.com',
     'emails.new_aria'                  => 'New authorized e-mail',
     'emails.add_button'                => 'Authorize e-mail',

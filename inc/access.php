@@ -4,8 +4,10 @@ declare(strict_types=1);
 /**
  * Contas autorizadas: lista de e-mails que podem entrar na galeria.
  *
- * Os dados ficam em "authorized_emails" no arquivo data/gallery.json e são
- * gerenciados pela tela "Acessos" (emails.php).
+ * Os dados ficam em "authorized_emails" no arquivo global data/gallery.json e
+ * são gerenciados pela tela "Acessos" (emails.php). Categorias, imagens e links
+ * salvos de cada conta ficam em arquivos separados (data/users/), tratados pelo
+ * store como dados do usuário da sessão.
  */
 
 /**
@@ -30,7 +32,7 @@ function is_valid_email(string $email): bool
  */
 function all_authorized_emails(): array
 {
-    $emails = store_read()['authorized_emails'];
+    $emails = store_global_read()['authorized_emails'];
 
     usort($emails, static fn (array $a, array $b): int => strcmp((string) $a['email'], (string) $b['email']));
 
@@ -39,7 +41,7 @@ function all_authorized_emails(): array
 
 function find_authorized_email(int $id): ?array
 {
-    foreach (store_read()['authorized_emails'] as $row) {
+    foreach (store_global_read()['authorized_emails'] as $row) {
         if ($row['id'] === $id) {
             return $row;
         }
@@ -55,7 +57,7 @@ function authorized_email_exists(string $email, ?int $exceptId = null): bool
 {
     $key = normalize_email($email);
 
-    foreach (store_read()['authorized_emails'] as $row) {
+    foreach (store_global_read()['authorized_emails'] as $row) {
         if ($row['email'] === $key && $row['id'] !== $exceptId) {
             return true;
         }
@@ -83,7 +85,7 @@ function create_authorized_email(string $email): ?int
         return null;
     }
 
-    return store_update(static function (array &$data) use ($email): ?int {
+    return store_global_update(static function (array &$data) use ($email): ?int {
         foreach ($data['authorized_emails'] as $row) {
             if ($row['email'] === $email) {
                 return null;
@@ -112,7 +114,7 @@ function update_authorized_email(int $id, string $email): bool
         return false;
     }
 
-    return (bool) store_update(static function (array &$data) use ($id, $email): bool {
+    return (bool) store_global_update(static function (array &$data) use ($id, $email): bool {
         $index = null;
 
         foreach ($data['authorized_emails'] as $i => $row) {
@@ -138,7 +140,7 @@ function update_authorized_email(int $id, string $email): bool
  */
 function delete_authorized_email(int $id): bool
 {
-    return (bool) store_update(static function (array &$data) use ($id): bool {
+    return (bool) store_global_update(static function (array &$data) use ($id): bool {
         $before = count($data['authorized_emails']);
 
         $data['authorized_emails'] = array_values(array_filter(

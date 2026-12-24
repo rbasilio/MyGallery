@@ -3,11 +3,14 @@ declare(strict_types=1);
 
 /**
  * Migração opcional: importa os dados de "data/gallery.sqlite" (versão antiga,
- * com PDO/SQLite) para "data/gallery.json".
+ * com PDO/SQLite) para o arquivo JSON da conta de destino (data/users/).
  *
  * Uso (linha de comando):
- *     php tools/migrate-sqlite-to-json.php
+ *     php tools/migrate-sqlite-to-json.php [--email=conta@exemplo.com]
  *
+ * - Desde que os dados passaram a ser separados por usuário, a importação vai
+ *   para o arquivo da conta informada em --email=... ou, sem ele, da conta mais
+ *   antiga cadastrada em "authorized_emails" (data/gallery.json).
  * - Pode ser executado várias vezes: categorias são reaproveitadas pelo nome e
  *   imagens já importadas (mesmo filename) são ignoradas.
  * - Os arquivos de imagem em "uploads/" não são movidos.
@@ -26,6 +29,33 @@ require_once dirname(__DIR__) . '/inc/helpers.php';
 
 date_default_timezone_set(TIMEZONE);
 ensure_storage();
+
+/* Conta dona dos dados importados: --email=... ou a conta mais antiga
+   cadastrada (o mesmo critério da migração do arquivo compartilhado). */
+$owner = '';
+foreach (array_slice($argv, 1) as $argument) {
+    if (str_starts_with($argument, '--email=')) {
+        $owner = strtolower(trim(substr($argument, strlen('--email='))));
+    }
+}
+if ($owner === '') {
+    $emails = store_global_read()['authorized_emails'];
+    usort($emails, static fn (array $a, array $b): int => (int) $a['id'] <=> (int) $b['id']);
+    $owner = (string) ($emails[0]['email'] ?? '');
+}
+if ($owner === '') {
+    fwrite(STDERR, "Nenhuma conta autorizada para receber os dados. Cadastre um e-mail em emails.php ou informe --email=conta@exemplo.com.\n");
+    exit(1);
+}
+
+// Mesmo formato do usuário guardado na sessão autenticada.
+$_SESSION['user'] = [
+    'email'     => $owner,
+    'name'      => '',
+    'logged_at' => date('c'),
+];
+
+echo 'Conta de destino: ' . $owner . PHP_EOL;
 
 $sqliteFile = DATA_DIR . DIRECTORY_SEPARATOR . 'gallery.sqlite';
 

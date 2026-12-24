@@ -9,24 +9,45 @@ Galeria de imagens em PHP com armazenamento em JSON: envio por arrastar e soltar
 
 ## Dados
 
-Categorias e imagens ficam em um único arquivo `data/gallery.json`, com esta estrutura:
+Os dados são **separados por usuário**: cada conta autorizada tem a sua própria galeria (categorias, imagens e links salvos), e a lista de contas fica em um arquivo global.
+
+`data/gallery.json` — dados globais (contas autorizadas):
 
 ```json
 {
     "version": 1,
-    "next_category_id": 2,
-    "next_image_id": 2,
-    "next_link_id": 2,
     "next_email_id": 2,
-    "categories": [{ "id": 1, "name": "Viagens", "created_at": "2026-12-22T11:20:31-03:00" }],
-    "images": [{ "id": 1, "filename": "7ffae8....png", "original_name": "foto.png", "mime": "image/png", "size": 1234, "width": 4, "height": 4, "created_at": "...", "categories": [1] }],
-    "links": [{ "id": 1, "url": "https://www.instagram.com/p/...", "title": "Publicação", "host": "instagram.com", "thumbnail": "3b7c....jpg", "icon": "9f1e....png", "created_at": "...", "categories": [1] }],
-    "authorized_emails": [{ "id": 1, "email": "jricardo.basilio@gmail.com", "created_at": "2026-12-22T11:20:31-03:00" }]
+    "authorized_emails": [{ "id": 1, "email": "jricardo.basilio@gmail.com", "created_at": "2026-12-22T11:20:31-03:00" }],
+    "legacy_migrated": true,
+    "legacy_owner": "jricardo.basilio@gmail.com",
+    "next_category_id": 1,
+    "next_image_id": 1,
+    "next_link_id": 1,
+    "categories": [],
+    "images": [],
+    "links": []
 }
 ```
 
+`data/users/<sha1 do e-mail>.json` — dados de cada conta (um arquivo por usuário):
+
+```json
+{
+    "version": 1,
+    "email": "jricardo.basilio@gmail.com",
+    "next_category_id": 2,
+    "next_image_id": 2,
+    "next_link_id": 2,
+    "categories": [{ "id": 1, "name": "Viagens", "created_at": "2026-12-22T11:20:31-03:00" }],
+    "images": [{ "id": 1, "filename": "7ffae8....png", "original_name": "foto.png", "mime": "image/png", "size": 1234, "width": 4, "height": 4, "created_at": "...", "categories": [1] }],
+    "links": [{ "id": 1, "url": "https://www.instagram.com/p/...", "title": "Publicação", "host": "instagram.com", "thumbnail": "3b7c....jpg", "icon": "9f1e....png", "created_at": "...", "categories": [1] }]
+}
+```
+
+- **Separação por usuário**: cada conta enxerga e altera apenas as suas próprias categorias, imagens e links salvos. As funções de dados (`store_read()`/`store_update()` em `inc/store.php`) operam sempre no arquivo do e-mail da sessão; a lista de contas usa o arquivo global (`store_global_read()`/`store_global_update()`). Os arquivos enviados continuam em `uploads/` (nomes aleatórios), compartilhados entre as contas; os registros (JSON) são de cada uma.
+- **Migração do arquivo compartilhado**: versões antigas guardavam tudo no `data/gallery.json`. Na primeira execução após a atualização, categorias, imagens e links salvos desse arquivo são copiados para o arquivo da conta mais antiga (menor ID em `authorized_emails`, com IDs remapeados se preciso) e o arquivo global é limpo, ficando `"legacy_migrated": true` e `"legacy_owner"` com o e-mail dono. Se ainda não houver conta autorizada, o conteúdo é preservado e a migração é tentada de novo na execução seguinte.
 - As leituras usam bloqueio compartilhado (`flock`) e as gravações usam bloqueio exclusivo com reescrita do arquivo, então duas requisições simultâneas não corrompem os dados.
-- Em Apache, o arquivo `data/.htaccess` (criado automaticamente) bloqueia o download direto do JSON pelo navegador. Ele só é lido quando o `AllowOverride` da pasta permite `.htaccess`: se o servidor usa `AllowOverride None` no `/var/www/` (padrão Debian/Ubuntu), bloqueie pela configuração do Apache — por exemplo em `/etc/apache2/conf-available/mygallery-data.conf`, habilitado com `a2enconf mygallery-data` e `systemctl reload apache2`:
+- Em Apache, o arquivo `data/.htaccess` (criado automaticamente) bloqueia o download direto dos JSONs (inclusive de `data/users/`) pelo navegador. Ele só é lido quando o `AllowOverride` da pasta permite `.htaccess`: se o servidor usa `AllowOverride None` no `/var/www/` (padrão Debian/Ubuntu), bloqueie pela configuração do Apache — por exemplo em `/etc/apache2/conf-available/mygallery-data.conf`, habilitado com `a2enconf mygallery-data` e `systemctl reload apache2`:
 
   ```apache
   <Directory /var/www/html/myGallery/data>
@@ -35,11 +56,11 @@ Categorias e imagens ficam em um único arquivo `data/gallery.json`, com esta es
   ```
 
   Em Nginx ou no servidor embutido do PHP, bloqueie `/data/` na configuração do servidor.
-- Para fazer backup basta copiar `data/gallery.json` (e a pasta `uploads/`). Apagar o JSON zera a galeria.
-- Categorias ficam embutidas em cada imagem e em cada link como lista de IDs, então excluir uma categoria apenas remove esses IDs (as imagens e os links continuam salvos).
+- Para fazer backup basta copiar `data/gallery.json`, a pasta `data/users/` e `uploads/`. Apagar os arquivos de `data/users/` zera a galeria daquelas contas; apagar `data/gallery.json` recria a lista de acessos inicial (`BOOTSTRAP_AUTHORIZED_EMAILS`).
+- Categorias ficam embutidas em cada imagem e em cada link como lista de IDs, então excluir uma categoria apenas remove esses IDs (as imagens e os links continuam salvos). Imagens e links usam a mesma lista de categorias da conta conectada.
 - Em `links`, `thumbnail` e `icon` guardam apenas o nome dos arquivos baixados para `uploads/links/` (a URL pública é montada com `LINK_ASSET_URL`); apagar o link remove esses arquivos.
-- `authorized_emails` guarda as contas Google que podem entrar. Em arquivos antigos (sem essa chave) a lista é semeada com `BOOTSTRAP_AUTHORIZED_EMAILS` (`inc/config.php`) na primeira leitura; depois disso ela é gerenciada pela tela **Acessos** (`emails.php`). Uma lista vazia é respeitada (ninguém entra).
-- **Migração da versão SQLite**: se você tem um `data/gallery.sqlite` antigo, rode `php tools/migrate-sqlite-to-json.php` (requer `pdo_sqlite` só nessa hora). O script importa categorias e imagens, preserva `uploads/`, é idempotente e renomeia o arquivo antigo para `gallery.sqlite.migrated`.
+- `authorized_emails` guarda as contas Google que podem entrar. Em arquivos antigos (sem essa chave) a lista é semeada com `BOOTSTRAP_AUTHORIZED_EMAILS` (`inc/config.php`) na primeira leitura; depois disso ela é gerenciada pela tela **Acessos** (`emails.php`). Uma lista vazia é respeitada (ninguém entra). Remover uma conta só tira o acesso: o arquivo `data/users/<sha1>.json` dela continua em `data/users/` (voltar a autorizar o mesmo e-mail recupera a galeria).
+- **Migração da versão SQLite**: se você tem um `data/gallery.sqlite` antigo, rode `php tools/migrate-sqlite-to-json.php [--email=conta@exemplo.com]` (requer `pdo_sqlite` só nessa hora). O script importa categorias e imagens para a conta informada em `--email=` ou, sem ele, para a conta mais antiga cadastrada, preserva `uploads/`, é idempotente e renomeia o arquivo antigo para `gallery.sqlite.migrated`.
 
 ## Como executar
 
@@ -107,14 +128,18 @@ na tela **Acessos** (`emails.php`): incluir, alterar e excluir e-mails (não é 
 excluir o e-mail da própria conta). Se a conta logada for removida da lista, a sessão é encerrada
 no próximo acesso.
 
+Cada conta autorizada tem a sua própria galeria (categorias, imagens e links salvos separados em
+`data/users/`). A galeria que existia antes da separação por usuário fica com a conta mais antiga
+(menor ID em `authorized_emails`).
+
 ## Funcionalidades
 
 - **Envio (`index.php` + `upload.php`, painel no fim da página principal)**: arrastar e soltar em qualquer ponto da página ou clicar na área de envio; fila com miniaturas e remoção individual; barra de progresso via XHR; limite configurável de 10 MB por arquivo e 30 arquivos por lote; aceita JPG, PNG, GIF, WEBP e AVIF (validação por MIME real no servidor).
 - **Menu (topbar)**: "Galeria", "Links", menu suspenso "Categorias" com todas as categorias e a contagem de imagens de cada uma (a categoria filtrada fica destacada; há também a opção "Todas"), "Gerenciar", "Acessos" e o seletor de idioma **PT / EN**; no canto direito, o e-mail da conta conectada e o botão "Sair". O menu suspenso funciona sem JavaScript (`<details>`) e fecha ao clicar fora, ao pressionar Esc ou ao abrir outro menu.
 - **Links salvos (`links.php`)**: cole uma URL (o `https://` é opcional) e o servidor busca na página de origem o título (`og:title`, `twitter:title` ou `<title>`), a miniatura (`og:image`, `twitter:image`) e o ícone do site (`apple-touch-icon`, `icon`, `/favicon.ico` ou, por último, o serviço de favicons do Google), baixando as imagens para `uploads/links/`. O cartão mostra miniatura, ícone, host, título, data e categorias; links diretos para imagens usam a própria imagem como miniatura. Quando o site bloqueia robôs ou exige login, o link é salvo mesmo assim com o host no lugar do título e sem miniaturas (aviso em flash). A lista aparece no topo da página, antes do painel "Adicionar novo link"; há filtro por categoria, troca de categoria por cartão (ícone de lápis), exclusão por cartão (ícone de X vermelho, com confirmação e removendo também os arquivos locais), detecção de duplicatas pela URL normalizada e criação rápida de categoria por AJAX. Por segurança (SSRF), apenas `http`/`https` são aceitos e endereços da rede local (localhost, faixas privadas/reservadas e redirecionamentos para elas) são bloqueados; o HTML é lido até `MAX_LINK_HTML_BYTES` e cada imagem baixada até `MAX_LINK_ASSET_BYTES`, sempre validando o tipo real (SVG é rejeitado).
 - **Login (`login.php`)**: página de entrada com o botão "Entrar com Google" (OAuth 2.0 em `auth-google.php`), mensagens de erro em flash e, quando as credenciais não estão configuradas, as instruções e a URL de redirecionamento a cadastrar no Google Cloud.
-- **Acessos (`emails.php`)**: CRUD dos e-mails autorizados (incluir, alterar, excluir), com POST + PRG, token CSRF e confirmação (`data-confirm`); o e-mail da própria conta não pode ser alterado nem removido.
-- **Categorias**: seleção múltipla no lote, criação rápida durante o envio e nos links (AJAX) e gerenciamento completo em `admin.php` (criar, renomear, excluir — excluir categoria mantém as imagens e os links). A mesma lista de categorias é usada por imagens e links; a tela "Gerenciar" mostra a contagem de imagens e de links em cada categoria.
+- **Acessos (`emails.php`)**: CRUD dos e-mails autorizados (incluir, alterar, excluir), com POST + PRG, token CSRF e confirmação (`data-confirm`); o e-mail da própria conta não pode ser alterado nem removido. Cada conta autorizada tem a sua própria galeria: categorias, imagens e links salvos são separados por usuário (arquivo próprio em `data/users/`).
+- **Categorias**: seleção múltipla no lote, criação rápida durante o envio e nos links (AJAX) e gerenciamento completo em `admin.php` (criar, renomear, excluir — excluir categoria mantém as imagens e os links). A mesma lista de categorias da conta conectada é usada por imagens e links; a tela "Gerenciar" mostra a contagem de imagens e de links em cada categoria.
 - **Galeria**: aparece no topo da página principal, antes do painel de envio; filtros por categoria, alternância entre grade e carrossel (preferência salva em `localStorage` na chave `gallery.view`) e o botão **"Enviar imagens"**, que fica na própria barra da galeria e leva ao painel de envio (`#upload-panel`); carrossel com autoplay, pontos de navegação e teclado (← →), lightbox com legenda (nome, dimensões, tamanho e categorias) e troca de categoria da imagem exibida (select + "Trocar categoria", que volta para a mesma página/filtro).
 - **Administração (`admin.php`)**: atribuir categorias por imagem, abrir o original, excluir imagem (remove o arquivo e o registro) — todas as ações usam POST + PRG, token CSRF e confirmação (`data-confirm`).
 - **Segurança**: escape de saída com `e()`, CSRF em todas as ações, nomes de arquivo gerados aleatoriamente, validação de MIME e de tipo real de imagem; login obrigatório em todas as páginas, cookie de sessão `HttpOnly`/`SameSite=Lax` (e `Secure` sob HTTPS), `state` no fluxo OAuth, `session_regenerate_id()` ao entrar e ao sair e validação do parâmetro `next` (só aceita destinos locais).
@@ -146,8 +171,9 @@ inc/google-oauth.local.example.php  modelo das credenciais do Google
 inc/google-oauth.local.php          credenciais reais (ignorado pelo Git)
 assets/css/style.css   estilos (tema azul escuro com detalhes em amarelo de Nápoles)
 assets/js/app.js       fila de envio, drag & drop, filtros, carrossel, lightbox
-data/gallery.json      dados (categorias, imagens, links e e-mails autorizados) — criado automaticamente
-data/.htaccess         bloqueia o acesso direto aos dados em Apache
+data/gallery.json      dados globais (e-mails autorizados) — criado automaticamente
+data/users/            dados de cada conta (<sha1 do e-mail>.json): categorias, imagens e links salvos
+data/.htaccess         bloqueia o acesso direto aos dados em Apache (vale para data/users/ também)
 uploads/               imagens enviadas (criado automaticamente)
 uploads/links/         miniaturas e ícones dos links salvos (criado automaticamente)
 ```
@@ -168,7 +194,8 @@ Todos os ajustes ficam em `inc/config.php`:
 | `TIMEZONE`             | `America/Sao_Paulo`             | Fuso usado nas datas exibidas                |
 | `APP_LANGS`            | `pt`, `en`                      | Idiomas da interface e rótulo do seletor     |
 | `DEFAULT_LANG`         | `pt`                            | Idioma de reserva (sem escolha/`Accept-Language`) |
-| `STORE_FILE`           | `data/gallery.json`             | Arquivo onde os dados são gravados           |
+| `STORE_FILE`           | `data/gallery.json`             | Arquivo global (e-mails autorizados)         |
+| `STORE_USERS_DIR`      | `data/users`                    | Pasta com o JSON de cada conta (um por usuário) |
 | `LOGIN_PAGE`           | `login.php`                     | Página de login usada nos redirecionamentos  |
 | `BOOTSTRAP_AUTHORIZED_EMAILS` | `jricardo.basilio@gmail.com` | Contas autorizadas quando o JSON é criado |
 
