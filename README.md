@@ -24,7 +24,15 @@ Categorias e imagens ficam em um único arquivo `data/gallery.json`, com esta es
 ```
 
 - As leituras usam bloqueio compartilhado (`flock`) e as gravações usam bloqueio exclusivo com reescrita do arquivo, então duas requisições simultâneas não corrompem os dados.
-- Em Apache, o arquivo `data/.htaccess` (criado automaticamente) bloqueia o download direto do JSON pelo navegador. Em Nginx ou no servidor embutido do PHP, bloqueie `/data/` na configuração do servidor.
+- Em Apache, o arquivo `data/.htaccess` (criado automaticamente) bloqueia o download direto do JSON pelo navegador. Ele só é lido quando o `AllowOverride` da pasta permite `.htaccess`: se o servidor usa `AllowOverride None` no `/var/www/` (padrão Debian/Ubuntu), bloqueie pela configuração do Apache — por exemplo em `/etc/apache2/conf-available/mygallery-data.conf`, habilitado com `a2enconf mygallery-data` e `systemctl reload apache2`:
+
+  ```apache
+  <Directory /var/www/html/myGallery/data>
+      Require all denied
+  </Directory>
+  ```
+
+  Em Nginx ou no servidor embutido do PHP, bloqueie `/data/` na configuração do servidor.
 - Para fazer backup basta copiar `data/gallery.json` (e a pasta `uploads/`). Apagar o JSON zera a galeria.
 - Categorias ficam embutidas em cada imagem como lista de IDs, então excluir uma categoria apenas remove esses IDs das imagens.
 - `authorized_emails` guarda as contas Google que podem entrar. Em arquivos antigos (sem essa chave) a lista é semeada com `BOOTSTRAP_AUTHORIZED_EMAILS` (`inc/config.php`) na primeira leitura; depois disso ela é gerenciada pela tela **Acessos** (`emails.php`). Uma lista vazia é respeitada (ninguém entra).
