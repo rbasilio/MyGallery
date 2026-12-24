@@ -1,6 +1,6 @@
 # Minha Galeria
 
-Galeria de imagens em PHP com armazenamento em JSON: envio por arrastar e soltar, categorias, visualização em grade (lado a lado) ou carrossel, lightbox e painel de administração. Interface em tema azul escuro com detalhes em amarelo de Nápoles, sem dependências externas (nenhum framework, nenhum build step, nenhum banco de dados).
+Galeria de imagens em PHP com armazenamento em JSON: envio por arrastar e soltar, categorias, visualização em grade (lado a lado) ou carrossel, lightbox, painel de administração e uma coleção de links salvos (com título, miniatura e ícone do site de origem). Interface em tema azul escuro com detalhes em amarelo de Nápoles, disponível em português e inglês, sem dependências externas (nenhum framework, nenhum build step, nenhum banco de dados).
 
 ## Requisitos
 
@@ -16,9 +16,11 @@ Categorias e imagens ficam em um único arquivo `data/gallery.json`, com esta es
     "version": 1,
     "next_category_id": 2,
     "next_image_id": 2,
+    "next_link_id": 2,
     "next_email_id": 2,
     "categories": [{ "id": 1, "name": "Viagens", "created_at": "2026-12-22T11:20:31-03:00" }],
     "images": [{ "id": 1, "filename": "7ffae8....png", "original_name": "foto.png", "mime": "image/png", "size": 1234, "width": 4, "height": 4, "created_at": "...", "categories": [1] }],
+    "links": [{ "id": 1, "url": "https://www.instagram.com/p/...", "title": "Publicação", "host": "instagram.com", "thumbnail": "3b7c....jpg", "icon": "9f1e....png", "created_at": "...", "categories": [1] }],
     "authorized_emails": [{ "id": 1, "email": "jricardo.basilio@gmail.com", "created_at": "2026-12-22T11:20:31-03:00" }]
 }
 ```
@@ -34,7 +36,8 @@ Categorias e imagens ficam em um único arquivo `data/gallery.json`, com esta es
 
   Em Nginx ou no servidor embutido do PHP, bloqueie `/data/` na configuração do servidor.
 - Para fazer backup basta copiar `data/gallery.json` (e a pasta `uploads/`). Apagar o JSON zera a galeria.
-- Categorias ficam embutidas em cada imagem como lista de IDs, então excluir uma categoria apenas remove esses IDs das imagens.
+- Categorias ficam embutidas em cada imagem e em cada link como lista de IDs, então excluir uma categoria apenas remove esses IDs (as imagens e os links continuam salvos).
+- Em `links`, `thumbnail` e `icon` guardam apenas o nome dos arquivos baixados para `uploads/links/` (a URL pública é montada com `LINK_ASSET_URL`); apagar o link remove esses arquivos.
 - `authorized_emails` guarda as contas Google que podem entrar. Em arquivos antigos (sem essa chave) a lista é semeada com `BOOTSTRAP_AUTHORIZED_EMAILS` (`inc/config.php`) na primeira leitura; depois disso ela é gerenciada pela tela **Acessos** (`emails.php`). Uma lista vazia é respeitada (ninguém entra).
 - **Migração da versão SQLite**: se você tem um `data/gallery.sqlite` antigo, rode `php tools/migrate-sqlite-to-json.php` (requer `pdo_sqlite` só nessa hora). O script importa categorias e imagens, preserva `uploads/`, é idempotente e renomeia o arquivo antigo para `gallery.sqlite.migrated`.
 
@@ -45,6 +48,28 @@ php -S 127.0.0.1:8000 -t c:\PROJETOS\MyGallery
 ```
 
 Depois abra <http://127.0.0.1:8000/index.php>. Num servidor Apache/Nginx basta apontar o document root para a pasta do projeto.
+
+## Idiomas (PT/EN)
+
+A interface fala português (`pt`, padrão) e inglês (`en`). O seletor **PT / EN** fica na topbar
+(à direita dos atalhos) e na tela de login; a escolha é gravada em `$_SESSION['lang']` e sobrevive
+a login e logout (sem escolha salva, vale o primeiro idioma suportado em `Accept-Language`,
+caindo em `DEFAULT_LANG`).
+
+- A troca usa `?lang=pt|en`: `lang_handle_switch()` (chamada em `inc/bootstrap.php` antes de
+  qualquer saída) salva a preferência e redireciona para a mesma URL sem o parâmetro,
+  preservando os demais parâmetros (por exemplo `index.php?category=2&lang=en` volta para
+  `index.php?category=2`).
+- Os textos ficam em `inc/lang/pt.php` e `inc/lang/en.php` (mesmas chaves e mesmos marcadores
+  `:nome`). `t('chave', ['nome' => 'valor'])` resolve o texto, com queda para o idioma padrão e,
+  depois, para a própria chave.
+- As chaves `js.*` são entregues ao navegador por `i18n_script_tag()` em `window.MG_I18N` (sem o
+  prefixo), e `assets/js/app.js` as usa pela função `t()` — por isso o `<script>` é impresso antes
+  do `app.js` no rodapé.
+- Datas e números seguem o idioma: `d/m/Y` e vírgula decimal em português, `m/d/Y` e ponto
+  decimal em inglês (`format_date()`, `format_day()` e `format_bytes()` em `inc/helpers.php`).
+- Para acrescentar um idioma, inclua o código em `APP_LANGS` (`inc/config.php`) e crie
+  `inc/lang/{código}.php` com o mesmo conjunto de chaves.
 
 ## Login com Google (OAuth 2.0)
 
@@ -85,10 +110,11 @@ no próximo acesso.
 ## Funcionalidades
 
 - **Envio (`index.php` + `upload.php`, painel no fim da página principal)**: arrastar e soltar em qualquer ponto da página ou clicar na área de envio; fila com miniaturas e remoção individual; barra de progresso via XHR; limite configurável de 10 MB por arquivo e 30 arquivos por lote; aceita JPG, PNG, GIF, WEBP e AVIF (validação por MIME real no servidor).
-- **Menu (topbar)**: "Galeria", menu suspenso "Categorias" com todas as categorias e a contagem de imagens de cada uma (a categoria filtrada fica destacada; há também a opção "Todas"), "Gerenciar", "Acessos" e o atalho "Enviar imagens", que leva direto ao painel de envio da página principal (`index.php#upload-panel`); no canto direito, o e-mail da conta conectada e o botão "Sair". O menu suspenso funciona sem JavaScript (`<details>`) e fecha ao clicar fora, ao pressionar Esc ou ao abrir outro menu.
+- **Menu (topbar)**: "Galeria", "Links", menu suspenso "Categorias" com todas as categorias e a contagem de imagens de cada uma (a categoria filtrada fica destacada; há também a opção "Todas"), "Gerenciar", "Acessos", o atalho "Enviar imagens", que leva direto ao painel de envio da página principal (`index.php#upload-panel`), e o seletor de idioma **PT / EN**; no canto direito, o e-mail da conta conectada e o botão "Sair". O menu suspenso funciona sem JavaScript (`<details>`) e fecha ao clicar fora, ao pressionar Esc ou ao abrir outro menu.
+- **Links salvos (`links.php`)**: cole uma URL (o `https://` é opcional) e o servidor busca na página de origem o título (`og:title`, `twitter:title` ou `<title>`), a miniatura (`og:image`, `twitter:image`) e o ícone do site (`apple-touch-icon`, `icon`, `/favicon.ico` ou, por último, o serviço de favicons do Google), baixando as imagens para `uploads/links/`. O cartão mostra miniatura, ícone, host, título, data e categorias; links diretos para imagens usam a própria imagem como miniatura. Quando o site bloqueia robôs ou exige login, o link é salvo mesmo assim com o host no lugar do título e sem miniaturas (aviso em flash). Há filtro por categoria, troca de categoria por cartão, exclusão com confirmação (remove também os arquivos locais), detecção de duplicatas pela URL normalizada e criação rápida de categoria por AJAX. Por segurança (SSRF), apenas `http`/`https` são aceitos e endereços da rede local (localhost, faixas privadas/reservadas e redirecionamentos para elas) são bloqueados; o HTML é lido até `MAX_LINK_HTML_BYTES` e cada imagem baixada até `MAX_LINK_ASSET_BYTES`, sempre validando o tipo real (SVG é rejeitado).
 - **Login (`login.php`)**: página de entrada com o botão "Entrar com Google" (OAuth 2.0 em `auth-google.php`), mensagens de erro em flash e, quando as credenciais não estão configuradas, as instruções e a URL de redirecionamento a cadastrar no Google Cloud.
 - **Acessos (`emails.php`)**: CRUD dos e-mails autorizados (incluir, alterar, excluir), com POST + PRG, token CSRF e confirmação (`data-confirm`); o e-mail da própria conta não pode ser alterado nem removido.
-- **Categorias**: seleção múltipla no lote, criação rápida durante o envio (AJAX) e gerenciamento completo em `admin.php` (criar, renomear, excluir — excluir categoria mantém as imagens).
+- **Categorias**: seleção múltipla no lote, criação rápida durante o envio e nos links (AJAX) e gerenciamento completo em `admin.php` (criar, renomear, excluir — excluir categoria mantém as imagens e os links). A mesma lista de categorias é usada por imagens e links; a tela "Gerenciar" mostra a contagem de imagens e de links em cada categoria.
 - **Galeria**: aparece no topo da página principal, antes do painel de envio; filtros por categoria, alternância entre grade e carrossel (preferência salva em `localStorage` na chave `gallery.view`), carrossel com autoplay, pontos de navegação e teclado (← →), lightbox com legenda (nome, dimensões, tamanho e categorias) e troca de categoria da imagem exibida (select + "Trocar categoria", que volta para a mesma página/filtro).
 - **Administração (`admin.php`)**: atribuir categorias por imagem, abrir o original, excluir imagem (remove o arquivo e o registro) — todas as ações usam POST + PRG, token CSRF e confirmação (`data-confirm`).
 - **Segurança**: escape de saída com `e()`, CSRF em todas as ações, nomes de arquivo gerados aleatoriamente, validação de MIME e de tipo real de imagem; login obrigatório em todas as páginas, cookie de sessão `HttpOnly`/`SameSite=Lax` (e `Secure` sob HTTPS), `state` no fluxo OAuth, `session_regenerate_id()` ao entrar e ao sair e validação do parâmetro `next` (só aceita destinos locais).
@@ -98,15 +124,20 @@ no próximo acesso.
 ```
 admin.php              painel de administração (categorias e imagens)
 index.php              galeria + formulário de envio
+links.php              links salvos (colar URL, miniatura/ícone, categorias)
 upload.php             endpoints JSON (upload e criação rápida de categoria)
 login.php              página de entrada ("Entrar com Google")
 auth-google.php        fluxo OAuth 2.0 do Google (início e retorno)
 logout.php             encerra a sessão (POST + CSRF)
 emails.php             tela "Acessos" (CRUD dos e-mails autorizados)
 tools/migrate-sqlite-to-json.php  importa um data/gallery.sqlite antigo para JSON
-inc/config.php         constantes (limites, MIME aceitos, timezone, caminhos, lista inicial de acessos)
+inc/config.php         constantes (limites, MIME aceitos, timezone, caminhos, idiomas, lista inicial de acessos)
+inc/i18n.php           detecção/gravação do idioma, t(), ?lang= e seletor PT/EN
+inc/lang/pt.php        textos da interface em português (idioma padrão)
+inc/lang/en.php        textos da interface em inglês
 inc/store.php          persistência em JSON (leitura/gravação com flock e IDs)
 inc/helpers.php        funções de escape, sessão, CSRF, flash e acesso a dados
+inc/links.php          links salvos (busca de título/miniatura/ícone, download e persistência)
 inc/access.php         contas autorizadas (listar, validar, criar, alterar, excluir)
 inc/auth.php           autenticação Google (OAuth 2.0), sessão e require_login()
 inc/bootstrap.php      inicialização comum (config, store, helpers, acesso, auth, sessão)
@@ -115,9 +146,10 @@ inc/google-oauth.local.example.php  modelo das credenciais do Google
 inc/google-oauth.local.php          credenciais reais (ignorado pelo Git)
 assets/css/style.css   estilos (tema azul escuro com detalhes em amarelo de Nápoles)
 assets/js/app.js       fila de envio, drag & drop, filtros, carrossel, lightbox
-data/gallery.json      dados (categorias, imagens e e-mails autorizados) — criado automaticamente
+data/gallery.json      dados (categorias, imagens, links e e-mails autorizados) — criado automaticamente
 data/.htaccess         bloqueia o acesso direto aos dados em Apache
 uploads/               imagens enviadas (criado automaticamente)
+uploads/links/         miniaturas e ícones dos links salvos (criado automaticamente)
 ```
 
 ## Configuração
@@ -129,7 +161,13 @@ Todos os ajustes ficam em `inc/config.php`:
 | `MAX_UPLOAD_BYTES`     | `10 * 1024 * 1024`              | Tamanho máximo por arquivo (10 MB)           |
 | `MAX_FILES_PER_UPLOAD` | `30`                            | Máximo de arquivos por lote                  |
 | `ALLOWED_MIME`         | jpeg, png, gif, webp, avif      | Tipos aceitos e extensão usada ao salvar     |
+| `MAX_LINK_HTML_BYTES`  | `400 * 1024`                    | Limite de HTML lido ao buscar dados de um link |
+| `MAX_LINK_ASSET_BYTES` | `3 * 1024 * 1024`               | Limite de cada miniatura/ícone baixado       |
+| `LINK_FETCH_TIMEOUT`   | `12`                            | Tempo máximo (s) de cada requisição remota   |
+| `LINK_ASSET_DIR` / `LINK_ASSET_URL` | `uploads/links/`   | Pasta e URL das imagens dos links salvos     |
 | `TIMEZONE`             | `America/Sao_Paulo`             | Fuso usado nas datas exibidas                |
+| `APP_LANGS`            | `pt`, `en`                      | Idiomas da interface e rótulo do seletor     |
+| `DEFAULT_LANG`         | `pt`                            | Idioma de reserva (sem escolha/`Accept-Language`) |
 | `STORE_FILE`           | `data/gallery.json`             | Arquivo onde os dados são gravados           |
 | `LOGIN_PAGE`           | `login.php`                     | Página de login usada nos redirecionamentos  |
 | `BOOTSTRAP_AUTHORIZED_EMAILS` | `jricardo.basilio@gmail.com` | Contas autorizadas quando o JSON é criado |

@@ -278,7 +278,7 @@ function require_login(bool $json = false): void
 
     if ($user === null) {
         if ($json) {
-            json_response(['ok' => false, 'error' => 'Faça login para continuar.'], 401);
+            json_response(['ok' => false, 'error' => t('flash.login_required')], 401);
         }
 
         $next = safe_next_url((string) ($_SERVER['REQUEST_URI'] ?? ''), '');
@@ -290,10 +290,10 @@ function require_login(bool $json = false): void
         logout_user();
 
         if ($json) {
-            json_response(['ok' => false, 'error' => 'Sua conta não está mais autorizada a acessar a galeria.'], 401);
+            json_response(['ok' => false, 'error' => t('flash.account_revoked_json')], 401);
         }
 
-        flash('error', 'A conta ' . $user['email'] . ' não está mais autorizada a acessar a galeria.');
+        flash('error', t('flash.account_revoked', ['email' => $user['email']]));
         redirect(LOGIN_PAGE);
     }
 }

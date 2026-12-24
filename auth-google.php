@@ -12,7 +12,7 @@ require_once __DIR__ . '/inc/bootstrap.php';
  */
 
 if (!auth_configured()) {
-    flash('error', 'O login com Google ainda não foi configurado.');
+    flash('error', t('flash.google_not_configured'));
     redirect(LOGIN_PAGE);
 }
 
@@ -34,8 +34,8 @@ $error = (string) ($_GET['error'] ?? '');
 if ($error !== '') {
     unset($_SESSION['google_oauth']);
     flash('error', $error === 'access_denied'
-        ? 'Login com o Google cancelado.'
-        : 'O Google recusou a autorização (' . $error . ').');
+        ? t('flash.google_cancelled')
+        : t('flash.google_denied', ['error' => $error]));
     redirect(LOGIN_PAGE);
 }
 
@@ -50,7 +50,7 @@ if (
     || !hash_equals((string) $pending['state'], $state)
 ) {
     unset($_SESSION['google_oauth']);
-    flash('error', 'Sessão de login expirada ou inválida. Tente novamente.');
+    flash('error', t('flash.google_state'));
     redirect(LOGIN_PAGE);
 }
 
@@ -58,31 +58,31 @@ $next = safe_next_url(isset($pending['next']) && is_string($pending['next']) ? $
 unset($_SESSION['google_oauth']);
 
 if ($code === '') {
-    flash('error', 'O Google não devolveu o código de autorização.');
+    flash('error', t('flash.google_no_code'));
     redirect(LOGIN_PAGE);
 }
 
 $token = google_exchange_code($code);
 if ($token === null) {
-    flash('error', 'Não foi possível validar o login com o Google. Tente novamente.');
+    flash('error', t('flash.google_token_failed'));
     redirect(LOGIN_PAGE);
 }
 
 $profile = google_userinfo((string) $token['access_token']);
 if ($profile === null || empty($profile['email'])) {
-    flash('error', 'Não foi possível obter o e-mail da conta Google.');
+    flash('error', t('flash.google_no_email'));
     redirect(LOGIN_PAGE);
 }
 
 $verified = $profile['email_verified'] ?? false;
 if ($verified !== true && $verified !== 1 && $verified !== '1' && strtolower((string) $verified) !== 'true') {
-    flash('error', 'O e-mail da conta Google não está verificado.');
+    flash('error', t('flash.google_unverified'));
     redirect(LOGIN_PAGE);
 }
 
 $email = normalize_email((string) $profile['email']);
 if (!email_is_authorized($email)) {
-    flash('error', 'A conta ' . $email . ' não está autorizada a acessar esta galeria.');
+    flash('error', t('flash.account_not_authorized', ['email' => $email]));
     redirect(LOGIN_PAGE);
 }
 
@@ -91,5 +91,5 @@ login_user([
     'name'  => (string) ($profile['name'] ?? ''),
 ]);
 
-flash('success', 'Você entrou como ' . $email . '.');
+flash('success', t('flash.welcome', ['email' => $email]));
 redirect($next);

@@ -3,6 +3,9 @@
 /deploy-sftp*.py
 /deploy*.local.*
 
+# Cache do Python (gerado ao importar o deploy-sftp.py em testes)
+__pycache__/
+
 # Dados de execução (categorias, imagens e arquivos enviados)
 /data/
 /uploads/

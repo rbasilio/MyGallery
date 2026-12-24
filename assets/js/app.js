@@ -9,6 +9,29 @@
 
     /* ------------------------------ Utilidades -------------------------- */
 
+    /* Textos traduzidos vindos do PHP (window.MG_I18N, gerado por inc/i18n.php). */
+    var I18N = window.MG_I18N || {};
+
+    /**
+     * Texto traduzido. Parâmetros usam o formato ":nome", igual ao t() do PHP.
+     * @param {string} key
+     * @param {Object} [params]
+     * @returns {string}
+     */
+    function t(key, params) {
+        var text = typeof I18N[key] === 'string' ? I18N[key] : key;
+        if (params) {
+            Object.keys(params).forEach(function (name) {
+                text = text.split(':' + name).join(String(params[name]));
+            });
+        }
+        return text;
+    }
+
+    function isEnglish() {
+        return I18N.lang === 'en';
+    }
+
     function formatBytes(bytes) {
         var units = ['B', 'KB', 'MB', 'GB'];
         var index = 0;
@@ -17,7 +40,8 @@
             value /= 1024;
             index++;
         }
-        return (index === 0 ? String(Math.round(value)) : value.toFixed(1).replace('.', ',')) + ' ' + units[index];
+        var decimal = isEnglish() ? '.' : ',';
+        return (index === 0 ? String(Math.round(value)) : value.toFixed(1).replace('.', decimal)) + ' ' + units[index];
     }
 
     function storageGet(key, fallback) {
@@ -51,7 +75,7 @@
         var close = doc.createElement('button');
         close.type = 'button';
         close.className = 'toast-close';
-        close.setAttribute('aria-label', 'Fechar');
+        close.setAttribute('aria-label', t('close'));
         close.textContent = '✕';
         close.addEventListener('click', function () {
             toast.remove();
@@ -183,10 +207,10 @@
             }
             if (categoryNote) {
                 if (ids.length === 0) {
-                    categoryNote.textContent = 'Esta imagem ainda está sem categoria.';
+                    categoryNote.textContent = t('image_no_category');
                     categoryNote.hidden = false;
                 } else if (ids.length > 1) {
-                    categoryNote.textContent = 'Esta imagem está em ' + ids.length + ' categorias. Ao salvar, ficará apenas na selecionada.';
+                    categoryNote.textContent = t('image_multi_categories', { n: ids.length });
                     categoryNote.hidden = false;
                 } else {
                     categoryNote.textContent = '';
@@ -302,7 +326,7 @@
             dot.type = 'button';
             dot.className = 'dot';
             dot.setAttribute('role', 'tab');
-            dot.setAttribute('aria-label', 'Ir para a imagem ' + (index + 1));
+            dot.setAttribute('aria-label', t('go_to_image', { n: index + 1 }));
             dot.addEventListener('click', function () {
                 goTo(index);
             });
@@ -356,7 +380,7 @@
             if (playBtn) {
                 playBtn.setAttribute('aria-pressed', 'false');
                 playBtn.textContent = '▶';
-                playBtn.title = 'Reprodução automática';
+                playBtn.title = t('autoplay');
             }
         }
 
@@ -365,7 +389,7 @@
             if (playBtn) {
                 playBtn.setAttribute('aria-pressed', 'true');
                 playBtn.textContent = '❚❚';
-                playBtn.title = 'Pausar reprodução';
+                playBtn.title = t('pause_autoplay');
             }
             autoplayTimer = window.setInterval(function () {
                 if (hovering || !isCarousel()) {
@@ -530,7 +554,7 @@
                     var remove = doc.createElement('button');
                     remove.type = 'button';
                     remove.className = 'queue-remove';
-                    remove.setAttribute('aria-label', 'Remover ' + file.name);
+                    remove.setAttribute('aria-label', t('remove_file', { name: file.name }));
                     remove.textContent = '✕';
                     remove.addEventListener('click', function () {
                         removeAt(index);
@@ -546,7 +570,7 @@
             if (submitBtn) {
                 submitBtn.disabled = queue.length === 0 || uploading;
             }
-            setStatus(queue.length ? queue.length + ' arquivo(s) pronto(s) para envio' : '');
+            setStatus(queue.length ? t('files_ready', { n: queue.length }) : '');
         }
 
         function addFiles(fileList) {
@@ -579,13 +603,13 @@
             });
 
             if (notImage > 0) {
-                showToast(notImage + ' arquivo(s) ignorado(s): apenas imagens são aceitas.', 'error', 6000);
+                showToast(t('ignored_not_image', { n: notImage }), 'error', 6000);
             }
             if (overSize > 0) {
-                showToast(overSize + ' imagem(ns) ignorada(s) por excederem ' + formatBytes(maxBytes) + '.', 'error', 6000);
+                showToast(t('ignored_oversize', { n: overSize, size: formatBytes(maxBytes) }), 'error', 6000);
             }
             if (overLimit > 0) {
-                showToast('Limite de ' + maxFiles + ' imagens por envio atingido.', 'error', 6000);
+                showToast(t('files_limit', { n: maxFiles }), 'error', 6000);
             }
             refreshState();
         }
@@ -623,7 +647,7 @@
             if (!overlay) {
                 overlay = doc.createElement('div');
                 overlay.className = 'drop-overlay';
-                overlay.textContent = 'Solte as imagens para enviar';
+                overlay.textContent = t('drop_to_upload');
                 doc.body.appendChild(overlay);
             }
             if (dropzone) {
@@ -743,14 +767,14 @@
                 })
                 .then(function (data) {
                     if (!data || !data.ok) {
-                        throw new Error((data && data.error) || 'Não foi possível criar a categoria.');
+                        throw new Error((data && data.error) || t('category_create_failed'));
                     }
                     ensureCategoryChip(data.category, true);
                     newCategoryInput.value = '';
-                    showToast('Categoria "' + data.category.name + '" pronta para uso.', 'success', 4000);
+                    showToast(t('category_ready', { name: data.category.name }), 'success', 4000);
                 })
                 .catch(function (error) {
-                    showToast(error && error.message ? error.message : 'Falha ao criar a categoria.', 'error', 6000);
+                    showToast(error && error.message ? error.message : t('category_create_error'), 'error', 6000);
                 })
                 .then(function () {
                     createCategoryBtn.disabled = false;
@@ -814,7 +838,7 @@
             }
 
             setUploading(true);
-            setStatus('Enviando ' + queue.length + ' arquivo(s)...');
+            setStatus(t('uploading_count', { n: queue.length }));
 
             xhr.upload.addEventListener('progress', function (progressEvent) {
                 if (!progressEvent.lengthComputable) {
@@ -824,7 +848,7 @@
                 if (progressBar) {
                     progressBar.style.width = pct + '%';
                 }
-                setStatus('Enviando... ' + pct + '%');
+                setStatus(t('uploading_pct', { pct: pct }));
             });
 
             xhr.addEventListener('load', function () {
@@ -836,9 +860,9 @@
                 }
 
                 if (xhr.status >= 200 && xhr.status < 300 && response && response.ok) {
-                    var message = response.uploaded.length + ' imagem(ns) enviada(s) com sucesso.';
+                    var message = t('upload_success', { n: response.uploaded.length });
                     if (response.failures && response.failures.length) {
-                        message += ' ' + response.failures.length + ' arquivo(s) ignorado(s).';
+                        message += ' ' + t('upload_failures', { n: response.failures.length });
                     }
                     try {
                         window.sessionStorage.setItem('gallery.flash', JSON.stringify({ type: 'success', message: message }));
@@ -850,7 +874,7 @@
                 setUploading(false);
                 refreshState();
                 showToast(
-                    (response && response.error) || ('Falha no envio (HTTP ' + xhr.status + ').'),
+                    (response && response.error) || t('upload_failed', { status: xhr.status }),
                     'error',
                     8000
                 );
@@ -859,7 +883,7 @@
             xhr.addEventListener('error', function () {
                 setUploading(false);
                 refreshState();
-                showToast('Erro de rede ao enviar as imagens. Verifique se o servidor está ativo.', 'error', 8000);
+                showToast(t('network_error'), 'error', 8000);
             });
 
             xhr.addEventListener('abort', function () {
@@ -899,7 +923,7 @@
         var holder = image.parentElement;
         if (holder) {
             holder.classList.add('has-broken-image');
-            holder.setAttribute('data-fallback', 'Imagem indisponível');
+            holder.setAttribute('data-fallback', t('image_unavailable'));
         }
     }
 
@@ -957,6 +981,122 @@
         });
     }
 
+    /* ------------------------------ Links salvos ------------------------ */
+
+    function initLinkForm() {
+        var form = doc.getElementById('links-form');
+        if (!form) {
+            return;
+        }
+
+        var submitBtn         = doc.getElementById('links-submit');
+        var newCategoryInput  = doc.getElementById('links-new-category');
+        var createCategoryBtn = doc.getElementById('links-create-category');
+        var categoriesEl      = doc.getElementById('links-categories');
+        var note              = doc.getElementById('links-no-categories');
+        var csrfInput         = form.querySelector('input[name="csrf"]');
+
+        function ensureCategoryChip(category, checked) {
+            if (!categoriesEl || !category) {
+                return;
+            }
+            var existing = categoriesEl.querySelector('input[name="categories[]"][value="' + String(category.id) + '"]');
+            if (existing) {
+                if (checked) {
+                    existing.checked = true;
+                }
+                return;
+            }
+
+            var label = doc.createElement('label');
+            label.className = 'chip chip-toggle';
+
+            var input = doc.createElement('input');
+            input.type = 'checkbox';
+            input.name = 'categories[]';
+            input.value = String(category.id);
+            input.checked = checked !== false;
+
+            var text = doc.createElement('span');
+            text.textContent = category.name;
+
+            label.appendChild(input);
+            label.appendChild(text);
+
+            if (note) {
+                categoriesEl.insertBefore(label, note);
+                note.hidden = true;
+            } else {
+                categoriesEl.appendChild(label);
+            }
+        }
+
+        function createCategory() {
+            if (!newCategoryInput || !createCategoryBtn) {
+                return;
+            }
+            var name = newCategoryInput.value.trim();
+            if (!name) {
+                newCategoryInput.focus();
+                return;
+            }
+
+            createCategoryBtn.disabled = true;
+
+            var body = new FormData();
+            body.append('csrf', csrfInput ? csrfInput.value : '');
+            body.append('action', 'create_category');
+            body.append('name', name);
+
+            fetch('upload.php', { method: 'POST', body: body })
+                .then(function (response) {
+                    return response.json();
+                })
+                .then(function (data) {
+                    if (!data || !data.ok) {
+                        throw new Error((data && data.error) || t('category_create_failed'));
+                    }
+                    ensureCategoryChip(data.category, true);
+                    newCategoryInput.value = '';
+                    showToast(t('category_ready', { name: data.category.name }), 'success', 4000);
+                })
+                .catch(function (error) {
+                    showToast(error && error.message ? error.message : t('category_create_error'), 'error', 6000);
+                })
+                .then(function () {
+                    createCategoryBtn.disabled = false;
+                });
+        }
+
+        if (createCategoryBtn) {
+            createCategoryBtn.addEventListener('click', createCategory);
+        }
+        if (newCategoryInput) {
+            newCategoryInput.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    createCategory();
+                }
+            });
+        }
+
+        /* Enquanto o servidor busca os dados do link, o botão fica ocupado. */
+        if (submitBtn) {
+            var defaultLabel  = submitBtn.textContent;
+            var fetchingLabel = submitBtn.getAttribute('data-fetching-label') || t('link_fetching');
+
+            form.addEventListener('submit', function () {
+                submitBtn.disabled = true;
+                submitBtn.textContent = fetchingLabel;
+            });
+
+            window.addEventListener('pageshow', function () {
+                submitBtn.disabled = false;
+                submitBtn.textContent = defaultLabel;
+            });
+        }
+    }
+
     /* ------------------------------ Inicialização ----------------------- */
 
     function init() {
@@ -968,6 +1108,7 @@
         initLightbox();
         initCarousel();
         initUpload();
+        initLinkForm();
     }
 
     if (doc.readyState === 'loading') {

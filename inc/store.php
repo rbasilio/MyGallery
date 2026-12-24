@@ -11,9 +11,11 @@ declare(strict_types=1);
  *     "version": 1,
  *     "next_category_id": 3,
  *     "next_image_id": 4,
+ *     "next_link_id": 2,
  *     "next_email_id": 2,
  *     "categories": [ { "id": 1, "name": "Viagens", "created_at": "..." } ],
  *     "images":     [ { "id": 1, "filename": "...", "categories": [1, 2], ... } ],
+ *     "links":      [ { "id": 1, "url": "https://...", "title": "...", "thumbnail": "...", "icon": "...", "categories": [1], ... } ],
  *     "authorized_emails": [ { "id": 1, "email": "...", "created_at": "..." } ]
  * }
  *
@@ -112,9 +114,11 @@ function store_defaults(): array
         'version'           => STORE_VERSION,
         'next_category_id'  => 1,
         'next_image_id'     => 1,
+        'next_link_id'      => 1,
         'next_email_id'     => count($emails) + 1,
         'categories'        => [],
         'images'            => [],
+        'links'             => [],
         'authorized_emails' => $emails,
     ];
 }
@@ -233,6 +237,26 @@ function store_normalize(array $data): array
         ];
     }
 
+    // Links salvos: "thumbnail" e "icon" são nomes de arquivo em uploads/links.
+    $links = [];
+    foreach ((array) ($data['links'] ?? []) as $link) {
+        if (!is_array($link) || !isset($link['id'], $link['url'])) {
+            continue;
+        }
+        $ids = array_map('intval', (array) ($link['categories'] ?? []));
+
+        $links[] = [
+            'id'         => (int) $link['id'],
+            'url'        => (string) $link['url'],
+            'title'      => (string) ($link['title'] ?? ''),
+            'host'       => (string) ($link['host'] ?? ''),
+            'thumbnail'  => (string) ($link['thumbnail'] ?? ''),
+            'icon'       => (string) ($link['icon'] ?? ''),
+            'created_at' => (string) ($link['created_at'] ?? date('c')),
+            'categories' => array_values(array_unique(array_filter($ids, static fn (int $id): bool => $id > 0))),
+        ];
+    }
+
     // Arquivos anteriores ao login com Google não têm a chave: nesse caso a
     // lista inicial é semeada. Uma lista vazia (todas as contas removidas) é
     // preservada como está.
@@ -244,15 +268,18 @@ function store_normalize(array $data): array
 
     $maxCategoryId = $categories !== [] ? max(array_column($categories, 'id')) : 0;
     $maxImageId    = $images !== [] ? max(array_column($images, 'id')) : 0;
+    $maxLinkId     = $links !== [] ? max(array_column($links, 'id')) : 0;
     $maxEmailId    = $emails !== [] ? max(array_column($emails, 'id')) : 0;
 
     return [
         'version'           => STORE_VERSION,
         'next_category_id'  => max((int) ($data['next_category_id'] ?? 1), $maxCategoryId + 1),
         'next_image_id'     => max((int) ($data['next_image_id'] ?? 1), $maxImageId + 1),
+        'next_link_id'      => max((int) ($data['next_link_id'] ?? 1), $maxLinkId + 1),
         'next_email_id'     => max((int) ($data['next_email_id'] ?? 1), $maxEmailId + 1),
         'categories'        => $categories,
         'images'            => $images,
+        'links'             => $links,
         'authorized_emails' => $emails,
     ];
 }

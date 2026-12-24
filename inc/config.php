@@ -8,6 +8,16 @@ declare(strict_types=1);
 define('APP_NAME', 'Minha Galeria');
 define('TIMEZONE', 'America/Sao_Paulo');
 
+/**
+ * Idiomas da interface (código => nome exibido no seletor).
+ * Os textos ficam em inc/lang/{código}.php; os demais ajustes em inc/i18n.php.
+ */
+const APP_LANGS = [
+    'pt' => 'Português',
+    'en' => 'English',
+];
+const DEFAULT_LANG = 'pt';
+
 define('APP_ROOT', dirname(__DIR__));
 define('DATA_DIR', APP_ROOT . DIRECTORY_SEPARATOR . 'data');
 define('UPLOAD_DIR', APP_ROOT . DIRECTORY_SEPARATOR . 'uploads');
@@ -18,6 +28,16 @@ define('MAX_UPLOAD_BYTES', 10 * 1024 * 1024); // 10 MB
 
 /** Quantidade máxima de arquivos enviados em um único lote. */
 define('MAX_FILES_PER_UPLOAD', 30);
+
+/*
+ * Links salvos (links.php): ao colar uma URL, o servidor lê o HTML da página
+ * (até MAX_LINK_HTML_BYTES) e baixa a miniatura e o ícone do site (até
+ * MAX_LINK_ASSET_BYTES cada) para a pasta "uploads/links/".
+ */
+const LINK_ASSET_DIRNAME   = 'links';
+const MAX_LINK_HTML_BYTES  = 400 * 1024; // 400 KB de HTML
+const MAX_LINK_ASSET_BYTES = 3 * 1024 * 1024; // 3 MB por imagem
+const LINK_FETCH_TIMEOUT   = 12; // segundos por requisição remota
 
 /** Tipos MIME aceitos => extensão usada ao salvar. */
 const ALLOWED_MIME = [
@@ -30,6 +50,10 @@ const ALLOWED_MIME = [
 
 /** URL relativa (a partir da raiz do site) para os arquivos enviados. */
 const UPLOAD_URL = 'uploads/';
+
+/** Pasta e URL das miniaturas/ícones dos links salvos. */
+define('LINK_ASSET_DIR', UPLOAD_DIR . DIRECTORY_SEPARATOR . LINK_ASSET_DIRNAME);
+const LINK_ASSET_URL = UPLOAD_URL . LINK_ASSET_DIRNAME . '/';
 
 /** Página pública de login (usada nos redirecionamentos de acesso). */
 const LOGIN_PAGE = 'login.php';

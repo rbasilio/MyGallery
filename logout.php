@@ -13,10 +13,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
 
 $token = $_POST['csrf'] ?? null;
 if (!csrf_verify(is_string($token) ? $token : null)) {
-    flash('error', 'Sessão expirada. Tente novamente.');
+    flash('error', t('flash.session_expired'));
     redirect('index.php');
 }
 
 logout_user();
-flash('success', 'Sessão encerrada.');
+flash('success', t('flash.logged_out'));
 redirect(LOGIN_PAGE);

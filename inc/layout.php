@@ -15,12 +15,12 @@ function render_header(string $title, string $active = ''): void
     $navUser           = current_user();
     ?>
 <!DOCTYPE html>
-<html lang="pt-BR" data-view="grid">
+<html lang="<?= e(lang_attr()) ?>" data-view="grid">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#071524">
-    <title><?= e($title) ?> · <?= e(APP_NAME) ?></title>
+    <title><?= e($title) ?> · <?= e(app_name()) ?></title>
     <link rel="stylesheet" href="assets/css/style.css">
     <script>
         try {
@@ -32,19 +32,20 @@ function render_header(string $title, string $active = ''): void
 <header class="topbar">
     <a class="brand" href="index.php">
         <span class="brand-mark" aria-hidden="true">◈</span>
-        <span><?= e(APP_NAME) ?></span>
+        <span><?= e(app_name()) ?></span>
     </a>
-    <nav class="nav" aria-label="Navegação principal">
-        <a class="nav-link<?= $active === 'gallery' ? ' is-active' : '' ?>" href="index.php">Galeria</a>
+    <nav class="nav" aria-label="<?= e(t('nav.aria_main')) ?>">
+        <a class="nav-link<?= $active === 'gallery' ? ' is-active' : '' ?>" href="index.php"><?= e(t('nav.gallery')) ?></a>
+        <a class="nav-link<?= $active === 'links' ? ' is-active' : '' ?>" href="links.php"><?= e(t('nav.links')) ?></a>
 
         <details class="nav-menu" id="nav-categories">
             <summary class="nav-link nav-summary">
-                Categorias
+                <?= e(t('nav.categories')) ?>
                 <span class="nav-caret" aria-hidden="true">▾</span>
             </summary>
             <div class="nav-menu-panel">
                 <a class="nav-menu-item<?= $navActiveCategory === 0 ? ' is-active' : '' ?>" href="index.php">
-                    <span>Todas</span>
+                    <span><?= e(t('nav.all')) ?></span>
                     <span class="count"><?= $navTotalImages ?></span>
                 </a>
                 <?php foreach ($navCategories as $navCategory): ?>
@@ -56,28 +57,30 @@ function render_header(string $title, string $active = ''): void
                 <?php endforeach; ?>
                 <?php if (!$navCategories): ?>
                     <p class="nav-menu-empty muted small">
-                        Nenhuma categoria criada. <a class="link" href="admin.php">Criar agora</a>
+                        <?= e(t('nav.no_categories')) ?> <a class="link" href="admin.php"><?= e(t('nav.create_now')) ?></a>
                     </p>
                 <?php endif; ?>
             </div>
         </details>
 
-        <a class="nav-link<?= $active === 'admin' ? ' is-active' : '' ?>" href="admin.php">Gerenciar</a>
-        <a class="nav-link<?= $active === 'emails' ? ' is-active' : '' ?>" href="emails.php">Acessos</a>
+        <a class="nav-link<?= $active === 'admin' ? ' is-active' : '' ?>" href="admin.php"><?= e(t('nav.manage')) ?></a>
+        <a class="nav-link<?= $active === 'emails' ? ' is-active' : '' ?>" href="emails.php"><?= e(t('nav.access')) ?></a>
         <a class="nav-link nav-link-cta" href="index.php#upload-panel">
-            <span aria-hidden="true">⇧</span> Enviar imagens
+            <span aria-hidden="true">⇧</span> <?= e(t('nav.upload')) ?>
         </a>
+
+        <?php render_lang_switch(); ?>
     </nav>
 
     <?php if ($navUser !== null): ?>
-        <div class="nav-account" aria-label="Conta conectada">
+        <div class="nav-account" aria-label="<?= e(t('nav.account_aria')) ?>">
             <span class="nav-account-email" title="<?= e($navUser['email']) ?>">
                 <span class="nav-account-dot" aria-hidden="true"></span>
                 <span class="nav-account-name"><?= e($navUser['email']) ?></span>
             </span>
             <form method="post" action="logout.php" class="nav-logout">
                 <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
-                <button class="btn btn-ghost btn-sm" type="submit">Sair</button>
+                <button class="btn btn-ghost btn-sm" type="submit"><?= e(t('nav.logout')) ?></button>
             </form>
         </div>
     <?php endif; ?>
@@ -88,7 +91,7 @@ function render_header(string $title, string $active = ''): void
         <?php foreach ($flashes as $flash): ?>
             <div class="toast toast-<?= e($flash['type']) ?>">
                 <span><?= e($flash['message']) ?></span>
-                <button type="button" class="toast-close" aria-label="Fechar">✕</button>
+                <button type="button" class="toast-close" aria-label="<?= e(t('common.close')) ?>">✕</button>
             </div>
         <?php endforeach; ?>
     </div>
@@ -103,8 +106,9 @@ function render_footer(): void
     ?>
 </main>
 <footer class="site-footer">
-    <p><?= e(APP_NAME) ?> · galeria em PHP com armazenamento em JSON</p>
+    <p><?= e(app_name()) ?> · <?= e(t('footer.tagline')) ?></p>
 </footer>
+<?= i18n_script_tag() ?>
 <script src="assets/js/app.js"></script>
 </body>
 </html>

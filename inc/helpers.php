@@ -88,6 +88,15 @@ function json_response(array $payload, int $status = 200): void
     exit;
 }
 
+/**
+ * Idioma ativo para formatar datas e números (funciona mesmo sem a sessão,
+ * como nos scripts de linha de comando que carregam só helpers.php).
+ */
+function format_locale_is_en(): bool
+{
+    return function_exists('current_lang') && current_lang() === 'en';
+}
+
 function format_bytes(int $bytes): string
 {
     $units = ['B', 'KB', 'MB', 'GB'];
@@ -97,7 +106,19 @@ function format_bytes(int $bytes): string
         $value /= 1024;
         $i++;
     }
-    return ($i === 0 ? (string) (int) $value : number_format($value, 1, ',', '.')) . ' ' . $units[$i];
+    $decimal   = format_locale_is_en() ? '.' : ',';
+    $thousands = format_locale_is_en() ? ',' : '.';
+    return ($i === 0 ? (string) (int) $value : number_format($value, 1, $decimal, $thousands)) . ' ' . $units[$i];
+}
+
+/**
+ * Formato de data conforme o idioma: pt "d/m/Y", en "m/d/Y".
+ */
+function format_date_pattern(bool $withTime = true): string
+{
+    $pattern = format_locale_is_en() ? 'm/d/Y' : 'd/m/Y';
+
+    return $withTime ? $pattern . ' H:i' : $pattern;
 }
 
 function format_date(?string $iso): string
@@ -106,7 +127,22 @@ function format_date(?string $iso): string
         return '';
     }
     try {
-        return (new DateTimeImmutable($iso))->format('d/m/Y H:i');
+        return (new DateTimeImmutable($iso))->format(format_date_pattern(true));
+    } catch (Exception $e) {
+        return (string) $iso;
+    }
+}
+
+/**
+ * Data sem a hora (usada nas listas, como a tela de acessos).
+ */
+function format_day(?string $iso): string
+{
+    if (!$iso) {
+        return '';
+    }
+    try {
+        return (new DateTimeImmutable($iso))->format(format_date_pattern(false));
     } catch (Exception $e) {
         return (string) $iso;
     }
@@ -136,18 +172,26 @@ function sort_by_name(array &$rows): void
 }
 
 /**
- * Todas as categorias em ordem alfabética, com o total de imagens de cada uma.
+ * Todas as categorias em ordem alfabética, com o total de imagens ("total") e
+ * de links salvos ("links") de cada uma.
  *
- * @return array<int, array{id:int, name:string, total:int}>
+ * @return array<int, array{id:int, name:string, total:int, links:int}>
  */
 function all_categories(): array
 {
-    $data   = store_read();
-    $totals = [];
+    $data         = store_read();
+    $imageTotals  = [];
+    $linkTotals   = [];
 
     foreach ($data['images'] as $image) {
         foreach ($image['categories'] as $categoryId) {
-            $totals[$categoryId] = ($totals[$categoryId] ?? 0) + 1;
+            $imageTotals[$categoryId] = ($imageTotals[$categoryId] ?? 0) + 1;
+        }
+    }
+
+    foreach ($data['links'] ?? [] as $link) {
+        foreach ($link['categories'] as $categoryId) {
+            $linkTotals[$categoryId] = ($linkTotals[$categoryId] ?? 0) + 1;
         }
     }
 
@@ -156,7 +200,8 @@ function all_categories(): array
         $categories[] = [
             'id'    => $category['id'],
             'name'  => $category['name'],
-            'total' => $totals[$category['id']] ?? 0,
+            'total' => $imageTotals[$category['id']] ?? 0,
+            'links' => $linkTotals[$category['id']] ?? 0,
         ];
     }
 
@@ -268,7 +313,8 @@ function rename_category(int $id, string $name): bool
 }
 
 /**
- * Exclui uma categoria e remove seus vínculos das imagens (as imagens ficam).
+ * Exclui uma categoria e remove seus vínculos das imagens e dos links salvos
+ * (as imagens e os links ficam).
  */
 function delete_category(int $id): bool
 {
@@ -291,6 +337,14 @@ function delete_category(int $id): bool
             ));
         }
         unset($image);
+
+        foreach ($data['links'] as &$link) {
+            $link['categories'] = array_values(array_filter(
+                $link['categories'],
+                static fn (int $categoryId): bool => $categoryId !== $id
+            ));
+        }
+        unset($link);
 
         return true;
     });

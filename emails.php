@@ -16,7 +16,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $token = $_POST['csrf'] ?? null;
 
     if (!csrf_verify(is_string($token) ? $token : null)) {
-        flash('error', 'Sessão expirada. Tente novamente.');
+        flash('error', t('flash.session_expired'));
         redirect('emails.php');
     }
 
@@ -27,22 +27,22 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $email = normalize_email((string) ($_POST['email'] ?? ''));
 
             if ($email === '') {
-                flash('error', 'Informe o e-mail que deseja autorizar.');
+                flash('error', t('flash.email_required'));
                 break;
             }
             if (!is_valid_email($email)) {
-                flash('error', 'E-mail inválido: "' . $email . '".');
+                flash('error', t('flash.email_invalid', ['email' => $email]));
                 break;
             }
             if (authorized_email_exists($email)) {
-                flash('info', 'O e-mail "' . $email . '" já está autorizado.');
+                flash('info', t('flash.email_exists', ['email' => $email]));
                 break;
             }
             if (create_authorized_email($email) === null) {
-                flash('error', 'Não foi possível autorizar o e-mail "' . $email . '".');
+                flash('error', t('flash.email_create_failed', ['email' => $email]));
                 break;
             }
-            flash('success', 'E-mail "' . $email . '" autorizado.');
+            flash('success', t('flash.email_created', ['email' => $email]));
             break;
 
         case 'update_email':
@@ -51,27 +51,27 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $row   = find_authorized_email($id);
 
             if ($row === null) {
-                flash('error', 'E-mail não encontrado.');
+                flash('error', t('flash.email_not_found'));
                 break;
             }
             if ($row['email'] === $currentEmail) {
-                flash('error', 'Você não pode alterar o e-mail da sua própria conta.');
+                flash('error', t('flash.email_self_update'));
                 break;
             }
             if ($email === '') {
-                flash('error', 'Informe o novo e-mail.');
+                flash('error', t('flash.email_new_required'));
                 break;
             }
             if (!is_valid_email($email)) {
-                flash('error', 'E-mail inválido: "' . $email . '".');
+                flash('error', t('flash.email_invalid', ['email' => $email]));
                 break;
             }
             if (update_authorized_email($id, $email)) {
-                flash('success', 'E-mail alterado de "' . $row['email'] . '" para "' . $email . '".');
+                flash('success', t('flash.email_updated', ['old' => $row['email'], 'new' => $email]));
             } elseif (authorized_email_exists($email, $id)) {
-                flash('error', 'O e-mail "' . $email . '" já está autorizado.');
+                flash('error', t('flash.email_exists', ['email' => $email]));
             } else {
-                flash('error', 'Não foi possível alterar o e-mail.');
+                flash('error', t('flash.email_update_failed'));
             }
             break;
 
@@ -80,22 +80,22 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $row = find_authorized_email($id);
 
             if ($row === null) {
-                flash('error', 'E-mail não encontrado.');
+                flash('error', t('flash.email_not_found'));
                 break;
             }
             if ($row['email'] === $currentEmail) {
-                flash('error', 'Você não pode remover o e-mail da sua própria conta.');
+                flash('error', t('flash.email_self_delete'));
                 break;
             }
             if (!delete_authorized_email($id)) {
-                flash('error', 'Não foi possível remover o e-mail "' . $row['email'] . '".');
+                flash('error', t('flash.email_delete_failed', ['email' => $row['email']]));
                 break;
             }
-            flash('success', 'E-mail "' . $row['email'] . '" removido. Essa conta não consegue mais entrar.');
+            flash('success', t('flash.email_deleted', ['email' => $row['email']]));
             break;
 
         default:
-            flash('error', 'Ação desconhecida.');
+            flash('error', t('flash.unknown_action'));
     }
 
     redirect('emails.php');
@@ -104,31 +104,26 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 $emails = all_authorized_emails();
 $csrf   = csrf_token();
 
-render_header('Acessos', 'emails');
+render_header(t('nav.access'), 'emails');
 ?>
 
 <section class="panel">
     <div class="panel-head">
-        <h1>E-mails autorizados</h1>
-        <p class="muted">
-            Somente contas Google com um dos e-mails abaixo conseguem entrar na galeria.
-            Você não pode alterar nem remover o e-mail da sua própria conta.
-        </p>
+        <h1><?= e(t('emails.title')) ?></h1>
+        <p class="muted"><?= e(t('emails.intro')) ?></p>
     </div>
 
     <form method="post" action="emails.php" class="inline-form">
         <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
         <input type="hidden" name="action" value="create_email">
-        <input type="email" name="email" maxlength="254" placeholder="nome@gmail.com" required
-               autocomplete="off" spellcheck="false" aria-label="Novo e-mail autorizado">
-        <button class="btn btn-primary" type="submit">Autorizar e-mail</button>
+        <input type="email" name="email" maxlength="254" placeholder="<?= e(t('emails.placeholder')) ?>" required
+               autocomplete="off" spellcheck="false" aria-label="<?= e(t('emails.new_aria')) ?>">
+        <button class="btn btn-primary" type="submit"><?= e(t('emails.add_button')) ?></button>
     </form>
 
     <div class="email-list">
         <?php if (!$emails): ?>
-            <p class="muted">
-                Nenhum e-mail autorizado — ninguém conseguirá entrar na galeria. Autorize um e-mail acima.
-            </p>
+            <p class="muted"><?= e(t('emails.empty')) ?></p>
         <?php endif; ?>
 
         <?php foreach ($emails as $row): ?>
@@ -139,22 +134,22 @@ render_header('Acessos', 'emails');
                     <input type="hidden" name="action" value="update_email">
                     <input type="hidden" name="id" value="<?= $row['id'] ?>">
                     <input type="email" name="email" value="<?= e($row['email']) ?>" maxlength="254" required
-                           autocomplete="off" spellcheck="false" aria-label="E-mail autorizado"
+                           autocomplete="off" spellcheck="false" aria-label="<?= e(t('emails.row_aria')) ?>"
                            <?= $isSelf ? 'disabled' : '' ?>>
                     <span class="count">
-                        <?= $isSelf ? 'você' : date('d/m/Y', strtotime($row['created_at']) ?: time()) ?>
+                        <?= e($isSelf ? t('emails.you') : format_day($row['created_at'])) ?>
                     </span>
                     <?php if (!$isSelf): ?>
-                        <button class="btn btn-ghost btn-sm" type="submit">Salvar</button>
+                        <button class="btn btn-ghost btn-sm" type="submit"><?= e(t('common.save')) ?></button>
                     <?php endif; ?>
                 </form>
                 <?php if (!$isSelf): ?>
                     <form method="post" action="emails.php"
-                          data-confirm="Remover o acesso de <?= e($row['email']) ?>? Essa conta não conseguirá mais entrar na galeria.">
+                          data-confirm="<?= e(t('emails.confirm_delete', ['email' => $row['email']])) ?>">
                         <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
                         <input type="hidden" name="action" value="delete_email">
                         <input type="hidden" name="id" value="<?= $row['id'] ?>">
-                        <button class="btn btn-danger btn-sm" type="submit">Excluir</button>
+                        <button class="btn btn-danger btn-sm" type="submit"><?= e(t('common.delete')) ?></button>
                     </form>
                 <?php endif; ?>
             </div>

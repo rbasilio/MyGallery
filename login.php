@@ -13,13 +13,13 @@ $configured = auth_configured();
 $flashes    = take_flashes();
 ?>
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="<?= e(lang_attr()) ?>">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#071524">
     <meta name="robots" content="noindex, nofollow">
-    <title>Entrar · <?= e(APP_NAME) ?></title>
+    <title><?= e(t('login.title')) ?> · <?= e(app_name()) ?></title>
     <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body class="auth-body">
@@ -29,21 +29,22 @@ $flashes    = take_flashes();
             <?php foreach ($flashes as $flash): ?>
                 <div class="toast toast-<?= e($flash['type']) ?>">
                     <span><?= e($flash['message']) ?></span>
-                    <button type="button" class="toast-close" aria-label="Fechar">✕</button>
+                    <button type="button" class="toast-close" aria-label="<?= e(t('common.close')) ?>">✕</button>
                 </div>
             <?php endforeach; ?>
         </div>
 
-        <div class="auth-brand">
-            <span class="brand-mark" aria-hidden="true">◈</span>
-            <span><?= e(APP_NAME) ?></span>
+        <div class="auth-lang">
+            <?php render_lang_switch(); ?>
         </div>
 
-        <h1>Entre com sua conta Google</h1>
-        <p class="muted">
-            A galeria é privada: somente contas Google cujos e-mails estão
-            autorizados podem ver, enviar e gerenciar imagens.
-        </p>
+        <div class="auth-brand">
+            <span class="brand-mark" aria-hidden="true">◈</span>
+            <span><?= e(app_name()) ?></span>
+        </div>
+
+        <h1><?= e(t('login.heading')) ?></h1>
+        <p class="muted"><?= e(t('login.intro')) ?></p>
 
         <?php if ($configured): ?>
             <a class="btn btn-primary auth-google"
@@ -54,25 +55,24 @@ $flashes    = take_flashes();
                     <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.3 0-9.7-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/>
                     <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.1-4.1 5.6l6.2 5.2C40.9 35.6 44 30.3 44 24c0-1.3-.1-2.4-.4-3.5z"/>
                 </svg>
-                Entrar com Google
+                <?= e(t('login.google_button')) ?>
             </a>
-            <p class="muted small">
-                Você será redirecionado para o Google e voltará automaticamente depois de escolher a conta.
-            </p>
+            <p class="muted small"><?= e(t('login.google_hint')) ?></p>
         <?php else: ?>
             <div class="auth-setup">
-                <p><strong>Login com Google ainda não configurado.</strong></p>
+                <p><strong><?= e(t('login.setup_title')) ?></strong></p>
                 <p class="muted small">
-                    Crie um cliente OAuth em <em>Google Cloud Console → APIs e serviços → Credenciais</em>
-                    (tipo "Aplicativo da Web"), cadastre a URL de redirecionamento abaixo e preencha
-                    <span class="auth-code">inc/google-oauth.local.php</span> com o ID e o segredo do cliente.
+                    <?= e(t('login.setup_lead')) ?> <em><?= e(t('login.setup_console')) ?></em>
+                    <?= e(t('login.setup_mid')) ?>
+                    <span class="auth-code">inc/google-oauth.local.php</span> <?= e(t('login.setup_tail')) ?>
                 </p>
-                <p class="muted small">URL de redirecionamento autorizada:</p>
+                <p class="muted small"><?= e(t('login.setup_redirect')) ?></p>
                 <code class="auth-code auth-code-block"><?= e(google_redirect_uri()) ?></code>
             </div>
         <?php endif; ?>
     </section>
 </main>
+<?= i18n_script_tag() ?>
 <script src="assets/js/app.js"></script>
 </body>
 </html>

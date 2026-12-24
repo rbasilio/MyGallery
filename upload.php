@@ -29,18 +29,18 @@ function ini_to_bytes(string $value): int
 function upload_error_message(int $code): string
 {
     return match ($code) {
-        UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'arquivo maior que o limite permitido pelo servidor',
-        UPLOAD_ERR_PARTIAL                        => 'envio incompleto',
-        UPLOAD_ERR_NO_FILE                        => 'nenhum arquivo recebido',
-        UPLOAD_ERR_NO_TMP_DIR                     => 'pasta temporária ausente no servidor',
-        UPLOAD_ERR_CANT_WRITE                     => 'não foi possível gravar no disco',
-        UPLOAD_ERR_EXTENSION                      => 'envio bloqueado por uma extensão do PHP',
-        default                                   => 'erro desconhecido (' . $code . ')',
+        UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => t('upload.reason_ini_size'),
+        UPLOAD_ERR_PARTIAL                        => t('upload.reason_partial'),
+        UPLOAD_ERR_NO_FILE                        => t('upload.reason_no_file'),
+        UPLOAD_ERR_NO_TMP_DIR                     => t('upload.reason_no_tmp'),
+        UPLOAD_ERR_CANT_WRITE                     => t('upload.reason_cant_write'),
+        UPLOAD_ERR_EXTENSION                      => t('upload.reason_extension'),
+        default                                   => t('upload.reason_unknown', ['code' => $code]),
     };
 }
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
-    json_response(['ok' => false, 'error' => 'Método não permitido.'], 405);
+    json_response(['ok' => false, 'error' => t('upload.err_method')], 405);
 }
 
 $contentLength = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
@@ -48,13 +48,13 @@ $postMaxBytes  = ini_to_bytes((string) ini_get('post_max_size'));
 if ($postMaxBytes > 0 && $contentLength > $postMaxBytes) {
     json_response([
         'ok'    => false,
-        'error' => 'O lote enviado excede o limite do servidor (post_max_size = ' . ini_get('post_max_size') . ').',
+        'error' => t('upload.err_post_max', ['size' => (string) ini_get('post_max_size')]),
     ], 413);
 }
 
 $token = $_POST['csrf'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? null);
 if (!csrf_verify(is_string($token) ? $token : null)) {
-    json_response(['ok' => false, 'error' => 'Sessão expirada. Recarregue a página e tente novamente.'], 419);
+    json_response(['ok' => false, 'error' => t('upload.err_csrf')], 419);
 }
 
 $action = (string) ($_POST['action'] ?? 'upload');
@@ -65,12 +65,12 @@ $action = (string) ($_POST['action'] ?? 'upload');
 if ($action === 'create_category') {
     $name = normalize_category_name((string) ($_POST['name'] ?? ''));
     if ($name === '') {
-        json_response(['ok' => false, 'error' => 'Informe um nome para a categoria.'], 422);
+        json_response(['ok' => false, 'error' => t('upload.err_category_name')], 422);
     }
 
     $id = find_or_create_category($name);
     if ($id === null) {
-        json_response(['ok' => false, 'error' => 'Não foi possível criar a categoria.'], 422);
+        json_response(['ok' => false, 'error' => t('upload.err_category_create')], 422);
     }
 
     $category = find_category($id);
@@ -88,7 +88,7 @@ if ($action === 'create_category') {
  * Upload de imagens
  * ----------------------------------------------------------------------- */
 if (!isset($_FILES['files']) || !is_array($_FILES['files']['name'])) {
-    json_response(['ok' => false, 'error' => 'Nenhum arquivo foi recebido.'], 422);
+    json_response(['ok' => false, 'error' => t('upload.err_no_files')], 422);
 }
 
 $categoryIds = array_map('intval', (array) ($_POST['categories'] ?? []));
@@ -114,7 +114,7 @@ $failures = [];
 if (count($names) > MAX_FILES_PER_UPLOAD) {
     json_response([
         'ok'    => false,
-        'error' => 'Envie no máximo ' . MAX_FILES_PER_UPLOAD . ' arquivos por vez.',
+        'error' => t('upload.err_max_files', ['n' => MAX_FILES_PER_UPLOAD]),
     ], 422);
 }
 
@@ -123,7 +123,7 @@ foreach (array_keys($names) as $i) {
     $tmpPath      = (string) $tmpNames[$i];
     $size         = (int) $sizes[$i];
     $errorCode    = (int) $errors[$i];
-    $label        = $originalName !== '' ? $originalName : 'arquivo #' . ($i + 1);
+    $label        = $originalName !== '' ? $originalName : t('upload.file_number', ['n' => $i + 1]);
 
     if ($errorCode !== UPLOAD_ERR_OK) {
         $failures[] = $label . ': ' . upload_error_message($errorCode);
@@ -131,29 +131,29 @@ foreach (array_keys($names) as $i) {
     }
 
     if ($size <= 0) {
-        $failures[] = $label . ': arquivo vazio';
+        $failures[] = $label . ': ' . t('upload.reason_empty');
         continue;
     }
 
     if ($size > MAX_UPLOAD_BYTES) {
-        $failures[] = $label . ': excede o limite de ' . format_bytes(MAX_UPLOAD_BYTES);
+        $failures[] = $label . ': ' . t('upload.reason_too_large', ['size' => format_bytes(MAX_UPLOAD_BYTES)]);
         continue;
     }
 
     if (!is_uploaded_file($tmpPath)) {
-        $failures[] = $label . ': arquivo temporário inválido';
+        $failures[] = $label . ': ' . t('upload.reason_bad_tmp');
         continue;
     }
 
     $info = @getimagesize($tmpPath);
     if ($info === false) {
-        $failures[] = $label . ': não é uma imagem válida';
+        $failures[] = $label . ': ' . t('upload.reason_not_image');
         continue;
     }
 
     $mime = detect_image_mime($tmpPath) ?? strtolower((string) ($info['mime'] ?? ''));
     if (!isset(ALLOWED_MIME[$mime])) {
-        $failures[] = $label . ': formato não suportado (' . ($mime !== '' ? $mime : 'desconhecido') . ')';
+        $failures[] = $label . ': ' . t('upload.reason_mime', ['mime' => $mime !== '' ? $mime : t('upload.unknown')]);
         continue;
     }
 
@@ -161,7 +161,7 @@ foreach (array_keys($names) as $i) {
     $target   = UPLOAD_DIR . DIRECTORY_SEPARATOR . $filename;
 
     if (!move_uploaded_file($tmpPath, $target)) {
-        $failures[] = $label . ': não foi possível salvar no servidor';
+        $failures[] = $label . ': ' . t('upload.reason_save_failed');
         continue;
     }
     @chmod($target, 0644);
@@ -193,7 +193,7 @@ foreach (array_keys($names) as $i) {
 if ($uploaded === []) {
     json_response([
         'ok'       => false,
-        'error'    => $failures !== [] ? implode(' · ', $failures) : 'Nenhuma imagem foi enviada.',
+        'error'    => $failures !== [] ? implode(' · ', $failures) : t('upload.err_none_uploaded'),
         'failures' => $failures,
     ], 422);
 }
