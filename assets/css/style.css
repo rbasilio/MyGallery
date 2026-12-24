@@ -292,22 +292,6 @@ body {
     white-space: normal;
 }
 
-/* --- ação "Enviar imagens" na topbar --- */
-.nav-link-cta {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    border: 1px solid var(--accent);
-    background: var(--accent);
-    color: var(--accent-contrast);
-}
-
-.nav-link-cta:hover {
-    border-color: var(--accent-strong);
-    background: var(--accent-strong);
-    color: var(--accent-contrast);
-}
-
 /* --- seletor de idioma (PT/EN) --- */
 .lang-switch {
     display: inline-flex;
@@ -908,6 +892,14 @@ select option {
     flex-wrap: wrap;
     gap: 8px;
     flex: 1 1 320px;
+}
+
+.toolbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
 }
 
 .view-toggle {

@@ -65,9 +65,6 @@ function render_header(string $title, string $active = ''): void
 
         <a class="nav-link<?= $active === 'admin' ? ' is-active' : '' ?>" href="admin.php"><?= e(t('nav.manage')) ?></a>
         <a class="nav-link<?= $active === 'emails' ? ' is-active' : '' ?>" href="emails.php"><?= e(t('nav.access')) ?></a>
-        <a class="nav-link nav-link-cta" href="index.php#upload-panel">
-            <span aria-hidden="true">⇧</span> <?= e(t('nav.upload')) ?>
-        </a>
 
         <?php render_lang_switch(); ?>
     </nav>

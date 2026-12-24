@@ -26,7 +26,7 @@ render_header(t('nav.gallery'), 'gallery');
 </div>
 
 <section class="toolbar">
-    <div class="filters" aria-label="<?= e(t('gallery.filter_aria')) ?>">
+    <div class="filters" role="navigation" aria-label="<?= e(t('gallery.filter_aria')) ?>">
         <a class="chip<?= $activeCategory === null ? ' is-active' : '' ?>" href="index.php">
             <?= e(t('nav.all')) ?> <span class="count"><?= $totalImages ?></span>
         </a>
@@ -38,12 +38,18 @@ render_header(t('nav.gallery'), 'gallery');
         <?php endforeach; ?>
     </div>
 
-    <?php if ($images): ?>
-        <div class="view-toggle" role="group" aria-label="<?= e(t('gallery.view_aria')) ?>">
-            <button type="button" class="view-btn" data-view-btn="grid">▦ <?= e(t('gallery.view_grid')) ?></button>
-            <button type="button" class="view-btn" data-view-btn="carousel">▣ <?= e(t('gallery.view_carousel')) ?></button>
-        </div>
-    <?php endif; ?>
+    <div class="toolbar-actions">
+        <a class="btn btn-primary" href="#upload-panel">
+            <span aria-hidden="true">⇧</span> <?= e(t('nav.upload')) ?>
+        </a>
+
+        <?php if ($images): ?>
+            <div class="view-toggle" role="group" aria-label="<?= e(t('gallery.view_aria')) ?>">
+                <button type="button" class="view-btn" data-view-btn="grid">▦ <?= e(t('gallery.view_grid')) ?></button>
+                <button type="button" class="view-btn" data-view-btn="carousel">▣ <?= e(t('gallery.view_carousel')) ?></button>
+            </div>
+        <?php endif; ?>
+    </div>
 </section>
 
 <?php if (!$images): ?>

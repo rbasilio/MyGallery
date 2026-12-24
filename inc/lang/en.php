@@ -52,7 +52,7 @@ return [
 
     /* ------------------------------ Gallery ------------------------------ */
     'gallery.heading'                  => 'Image gallery',
-    'gallery.intro'                    => 'Filter by category, switch between grid and carousel, and click an image to enlarge it. To add new images, use the upload panel at the bottom of the page.',
+    'gallery.intro'                    => 'Filter by category, switch between grid and carousel, and click an image to enlarge it. To add new images, use the "Upload images" button or the upload panel at the bottom of the page.',
     'gallery.filter_aria'              => 'Filter by category',
     'gallery.view_aria'                => 'Display mode',
     'gallery.view_grid'                => 'Side by side',

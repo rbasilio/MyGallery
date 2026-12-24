@@ -52,7 +52,7 @@ return [
 
     /* ------------------------------ Galeria ------------------------------ */
     'gallery.heading'                  => 'Galeria de imagens',
-    'gallery.intro'                    => 'Filtre por categoria, alterne entre grade e carrossel e clique em uma imagem para ampliá-la. Para adicionar novas imagens, use o painel de envio no fim da página.',
+    'gallery.intro'                    => 'Filtre por categoria, alterne entre grade e carrossel e clique em uma imagem para ampliá-la. Para adicionar novas imagens, use o botão "Enviar imagens" ou o painel de envio no fim da página.',
     'gallery.filter_aria'              => 'Filtrar por categoria',
     'gallery.view_aria'                => 'Modo de exibição',
     'gallery.view_grid'                => 'Lado a lado',
