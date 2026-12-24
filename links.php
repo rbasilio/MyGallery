@@ -64,6 +64,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 'host'       => $metadata['host'],
                 'thumbnail'  => $metadata['thumbnail'],
                 'icon'       => $metadata['icon'],
+                'provider'   => link_provider_from_url($url),
+                'video_id'   => link_youtube_id($url),
+                'author'     => $metadata['author'],
                 'categories' => $categoryIds,
             ]);
 
@@ -163,95 +166,135 @@ render_header(t('links.title'), 'links');
         <p><?= e($activeCategory > 0 ? t('links.empty_category') : t('links.empty_all')) ?></p>
     </div>
 <?php else: ?>
-    <div class="link-grid">
-        <?php foreach ($links as $link): ?>
-            <?php $selected = array_column($link['categories'], 'id'); ?>
-            <article class="link-card">
-                <a class="link-thumb" href="<?= e($link['url']) ?>" target="_blank" rel="noopener noreferrer"
-                   aria-label="<?= e(t('links.open_aria', ['title' => $link['title']])) ?>">
-                    <?php if ($link['thumbnail_url'] !== ''): ?>
-                        <img src="<?= e($link['thumbnail_url']) ?>" alt="<?= e(t('links.thumbnail_alt', ['title' => $link['title']])) ?>"
-                             loading="lazy" decoding="async">
+    <?php
+    // Organização da lista: vídeos do YouTube em um grupo e os links de sites
+    // em outro. Quando só há um tipo, a grade aparece sem títulos de seção.
+    $videoLinks = array_values(array_filter($links, static fn (array $link): bool => $link['type'] === 'video'));
+    $siteLinks  = array_values(array_filter($links, static fn (array $link): bool => $link['type'] !== 'video'));
+
+    $sections = ($videoLinks !== [] && $siteLinks !== [])
+        ? [
+            ['title' => t('links.section_youtube'), 'items' => $videoLinks],
+            ['title' => t('links.section_sites'), 'items' => $siteLinks],
+        ]
+        : [['title' => '', 'items' => $links]];
+
+    $renderLinkCard = static function (array $link) use ($categories, $csrf, $activeCategory): void {
+        $selected = array_column($link['categories'], 'id');
+        $isVideo  = $link['type'] === 'video';
+        $brand    = (string) $link['brand'];
+        $hostText = $link['author'] !== '' ? $link['author'] : $link['host'];
+        ?>
+        <article class="link-card<?= $isVideo ? ' is-video' : '' ?>">
+            <a class="link-thumb" href="<?= e($link['url']) ?>" target="_blank" rel="noopener noreferrer"
+               aria-label="<?= e(t('links.open_aria', ['title' => $link['title']])) ?>">
+                <?php if ($link['thumbnail_url'] !== ''): ?>
+                    <img src="<?= e($link['thumbnail_url']) ?>" alt="<?= e(t('links.thumbnail_alt', ['title' => $link['title']])) ?>"
+                         loading="lazy" decoding="async">
+                <?php else: ?>
+                    <span class="link-thumb-empty" aria-hidden="true"><?= e(link_initial($link['host'])) ?></span>
+                <?php endif; ?>
+                <?php if ($isVideo): ?>
+                    <span class="link-play" aria-hidden="true"></span>
+                <?php endif; ?>
+            </a>
+
+            <div class="link-body">
+                <div class="link-head">
+                    <?php if ($brand !== ''): ?>
+                        <span class="link-icon link-icon-brand link-icon-<?= e($brand) ?>" aria-hidden="true"><?= link_brand_svg($brand) ?></span>
+                    <?php elseif ($link['icon_url'] !== ''): ?>
+                        <img class="link-icon" src="<?= e($link['icon_url']) ?>" alt="" width="28" height="28" loading="lazy">
                     <?php else: ?>
-                        <span class="link-thumb-empty" aria-hidden="true"><?= e(link_initial($link['host'])) ?></span>
+                        <span class="link-icon link-icon-fallback" aria-hidden="true"><?= e(link_initial($link['host'])) ?></span>
                     <?php endif; ?>
-                </a>
-
-                <div class="link-body">
-                    <div class="link-head">
-                        <?php if ($link['icon_url'] !== ''): ?>
-                            <img class="link-icon" src="<?= e($link['icon_url']) ?>" alt="" width="28" height="28" loading="lazy">
-                        <?php else: ?>
-                            <span class="link-icon link-icon-fallback" aria-hidden="true"><?= e(link_initial($link['host'])) ?></span>
-                        <?php endif; ?>
-                        <div class="link-head-text">
-                            <span class="link-host" title="<?= e($link['host']) ?>"><?= e($link['host']) ?></span>
-                            <a class="link-title" href="<?= e($link['url']) ?>" target="_blank" rel="noopener noreferrer"
-                               title="<?= e($link['title']) ?>"><?= e($link['title']) ?></a>
-                        </div>
+                    <div class="link-head-text">
+                        <span class="link-host" title="<?= e($hostText) ?>"><?= e($hostText) ?></span>
+                        <a class="link-title" href="<?= e($link['url']) ?>" target="_blank" rel="noopener noreferrer"
+                           title="<?= e($link['title']) ?>"><?= e($link['title']) ?></a>
                     </div>
+                </div>
 
-                    <div class="chips chips-sm">
-                        <?php foreach ($link['categories'] as $category): ?>
-                            <a class="chip chip-sm" href="links.php?category=<?= $category['id'] ?>"><?= e($category['name']) ?></a>
-                        <?php endforeach; ?>
-                        <?php if (!$link['categories']): ?>
-                            <span class="muted small"><?= e(t('gallery.uncategorized')) ?></span>
-                        <?php endif; ?>
-                    </div>
+                <div class="chips chips-sm">
+                    <?php foreach ($link['categories'] as $category): ?>
+                        <a class="chip chip-sm" href="links.php?category=<?= $category['id'] ?>"><?= e($category['name']) ?></a>
+                    <?php endforeach; ?>
+                    <?php if (!$link['categories']): ?>
+                        <span class="muted small"><?= e(t('gallery.uncategorized')) ?></span>
+                    <?php endif; ?>
+                </div>
 
-                    <p class="link-meta muted small"><?= e(format_date($link['created_at'])) ?></p>
+                <p class="link-meta muted small"><?= e(format_date($link['created_at'])) ?></p>
 
-                    <div class="link-actions">
-                        <?php if ($categories): ?>
-                            <form method="post" action="links.php" class="link-cat-form">
-                                <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
-                                <input type="hidden" name="action" value="update_link_categories">
-                                <input type="hidden" name="link_id" value="<?= $link['id'] ?>">
-                                <?php if ($activeCategory > 0): ?>
-                                    <input type="hidden" name="return_category" value="<?= $activeCategory ?>">
-                                <?php endif; ?>
-                                <select name="categories[]" aria-label="<?= e(t('gallery.category_label')) ?>">
-                                    <option value=""><?= e(t('gallery.uncategorized')) ?></option>
-                                    <?php foreach ($categories as $category): ?>
-                                        <option value="<?= $category['id'] ?>"<?= in_array($category['id'], $selected, true) ? ' selected' : '' ?>>
-                                            <?= e($category['name']) ?>
-                                        </option>
-                                    <?php endforeach; ?>
-                                </select>
-                                <button class="btn-icon" type="submit"
-                                        title="<?= e(t('gallery.change_category')) ?>"
-                                        aria-label="<?= e(t('gallery.change_category')) ?>">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                                        <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>
-                                    </svg>
-                                </button>
-                            </form>
-                        <?php endif; ?>
-
-                        <form method="post" action="links.php" class="link-delete-form"
-                              data-confirm="<?= e(t('links.confirm_delete', ['title' => $link['title']])) ?>">
+                <div class="link-actions">
+                    <?php if ($categories): ?>
+                        <form method="post" action="links.php" class="link-cat-form">
                             <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
-                            <input type="hidden" name="action" value="delete_link">
+                            <input type="hidden" name="action" value="update_link_categories">
                             <input type="hidden" name="link_id" value="<?= $link['id'] ?>">
                             <?php if ($activeCategory > 0): ?>
                                 <input type="hidden" name="return_category" value="<?= $activeCategory ?>">
                             <?php endif; ?>
-                            <button class="btn-icon btn-icon-danger" type="submit"
-                                    title="<?= e(t('common.delete')) ?>"
-                                    aria-label="<?= e(t('links.delete_aria', ['title' => $link['title']])) ?>">
+                            <select name="categories[]" aria-label="<?= e(t('gallery.category_label')) ?>">
+                                <option value=""><?= e(t('gallery.uncategorized')) ?></option>
+                                <?php foreach ($categories as $category): ?>
+                                    <option value="<?= $category['id'] ?>"<?= in_array($category['id'], $selected, true) ? ' selected' : '' ?>>
+                                        <?= e($category['name']) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                            <button class="btn-icon" type="submit"
+                                    title="<?= e(t('gallery.change_category')) ?>"
+                                    aria-label="<?= e(t('gallery.change_category')) ?>">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                                     stroke-linecap="round" aria-hidden="true" focusable="false">
-                                    <path d="M18 6L6 18M6 6l12 12"/>
+                                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                    <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>
                                 </svg>
                             </button>
                         </form>
-                    </div>
+                    <?php endif; ?>
+
+                    <form method="post" action="links.php" class="link-delete-form"
+                          data-confirm="<?= e(t('links.confirm_delete', ['title' => $link['title']])) ?>">
+                        <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
+                        <input type="hidden" name="action" value="delete_link">
+                        <input type="hidden" name="link_id" value="<?= $link['id'] ?>">
+                        <?php if ($activeCategory > 0): ?>
+                            <input type="hidden" name="return_category" value="<?= $activeCategory ?>">
+                        <?php endif; ?>
+                        <button class="btn-icon btn-icon-danger" type="submit"
+                                title="<?= e(t('common.delete')) ?>"
+                                aria-label="<?= e(t('links.delete_aria', ['title' => $link['title']])) ?>">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                 stroke-linecap="round" aria-hidden="true" focusable="false">
+                                <path d="M18 6L6 18M6 6l12 12"/>
+                            </svg>
+                        </button>
+                    </form>
                 </div>
-            </article>
-        <?php endforeach; ?>
-    </div>
+            </div>
+        </article>
+        <?php
+    };
+    ?>
+
+    <?php foreach ($sections as $section): ?>
+        <?php if ($section['title'] !== ''): ?>
+            <section class="link-section">
+                <h2 class="link-section-title">
+                    <?= e($section['title']) ?>
+                    <span class="count"><?= count($section['items']) ?></span>
+                </h2>
+        <?php endif; ?>
+        <div class="link-grid">
+            <?php foreach ($section['items'] as $link): ?>
+                <?php $renderLinkCard($link); ?>
+            <?php endforeach; ?>
+        </div>
+        <?php if ($section['title'] !== ''): ?>
+            </section>
+        <?php endif; ?>
+    <?php endforeach; ?>
 <?php endif; ?>
 
 <section class="panel links-panel">

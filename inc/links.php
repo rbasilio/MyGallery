@@ -20,6 +20,14 @@ declare(strict_types=1);
  * Sites que exigem login ou bloqueiam robôs (Instagram, por exemplo, em
  * algumas situações) podem não devolver as tags: nesse caso o link é salvo
  * com o título padrão (o host) e sem miniatura.
+ *
+ * Vídeos do YouTube (watch, youtu.be, shorts, embed, live, m./music.) têm um
+ * caminho próprio: a URL é normalizada para o formato "watch?v=ID" (assim o
+ * mesmo vídeo salvo por endereços diferentes é reconhecido como duplicata) e
+ * os dados vêm do oEmbed público (título, canal e miniatura oficial), já que a
+ * página do YouTube devolve uma tela de consentimento para robôs. O ícone
+ * desses cartões (e dos links do Instagram) é um SVG embutido — veja
+ * link_brand_svg() — e os demais sites usam o favicon baixado.
  */
 
 /* --------------------------------------------------------------------------
@@ -65,6 +73,13 @@ function normalize_link_url(string $url): ?string
         $rebuilt .= '?' . $parts['query'];
     }
 
+    // Vídeo do YouTube: guarda sempre o endereço canônico (watch?v=ID), o que
+    // também faz youtu.be/shorts/embed contarem como o mesmo link.
+    $videoId = link_youtube_id($rebuilt);
+    if ($videoId !== '') {
+        return link_youtube_watch_url($videoId);
+    }
+
     return $rebuilt;
 }
 
@@ -77,6 +92,115 @@ function link_host_from_url(string $url): string
     $host = (string) preg_replace('/^www\./', '', $host);
 
     return trim($host, '[]');
+}
+
+/* --------------------------------------------------------------------------
+ * YouTube
+ * ----------------------------------------------------------------------- */
+
+/**
+ * O host pertence ao YouTube (youtube.com, youtu.be, youtube-nocookie.com e
+ * quaisquer subdomínios, como www., m. e music.)?
+ */
+function link_is_youtube_host(string $host): bool
+{
+    $host = strtolower(trim($host, '.'));
+    if ($host === '') {
+        return false;
+    }
+
+    foreach (['youtube.com', 'youtu.be', 'youtube-nocookie.com'] as $base) {
+        if ($host === $base || str_ends_with($host, '.' . $base)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * ID do vídeo em uma URL do YouTube ('' quando não é um vídeo: canal, página
+ * inicial, playlist etc.). Aceita watch?v=, youtu.be/, /shorts/, /embed/,
+ * /live/ e /v/.
+ */
+function link_youtube_id(string $url): string
+{
+    $parts = parse_url($url);
+    if (!is_array($parts) || empty($parts['host'])) {
+        return '';
+    }
+
+    $host = strtolower((string) $parts['host']);
+    if (!link_is_youtube_host($host)) {
+        return '';
+    }
+
+    $path = trim((string) ($parts['path'] ?? ''), '/');
+    $id   = '';
+
+    if ($host === 'youtu.be' || str_ends_with($host, '.youtu.be')) {
+        $id = (string) (explode('/', $path)[0] ?? '');
+    } else {
+        if (isset($parts['query'])) {
+            parse_str((string) $parts['query'], $query);
+            if (isset($query['v']) && is_string($query['v'])) {
+                $id = $query['v'];
+            }
+        }
+        if ($id === '') {
+            $segments = explode('/', $path);
+            $first    = strtolower((string) ($segments[0] ?? ''));
+            if (in_array($first, ['shorts', 'embed', 'live', 'v', 'e'], true) && isset($segments[1])) {
+                $id = (string) $segments[1];
+            }
+        }
+    }
+
+    return preg_match('/^[A-Za-z0-9_-]{11}$/', $id) === 1 ? $id : '';
+}
+
+/**
+ * Endereço canônico de um vídeo do YouTube.
+ */
+function link_youtube_watch_url(string $videoId): string
+{
+    return 'https://www.youtube.com/watch?v=' . rawurlencode($videoId);
+}
+
+/**
+ * Nome exibido para páginas do YouTube que não são vídeos: "@canal" em
+ * youtube.com/@canal e o nome em /c/nome, /user/nome ou /channel/ID.
+ */
+function link_youtube_channel_title(string $url): string
+{
+    $parts = parse_url($url);
+    if (!is_array($parts) || empty($parts['host'])) {
+        return '';
+    }
+    if (!link_is_youtube_host(strtolower((string) $parts['host']))) {
+        return '';
+    }
+
+    $segments = explode('/', trim((string) ($parts['path'] ?? ''), '/'));
+    $first    = (string) ($segments[0] ?? '');
+    $second   = (string) ($segments[1] ?? '');
+
+    if ($first !== '' && $first[0] === '@') {
+        return link_trim_text($first, 60);
+    }
+    if ($second !== '' && in_array(strtolower($first), ['c', 'user', 'channel'], true)) {
+        return link_trim_text(rawurldecode($second), 60);
+    }
+
+    return '';
+}
+
+/**
+ * Serviço de origem do link: "youtube" ou "site".
+ */
+function link_provider_from_url(string $url): string
+{
+    return link_is_youtube_host(link_host_from_url($url)) ? 'youtube' : 'site';
 }
 
 /**
@@ -584,7 +708,8 @@ function link_download_image(string $url): ?string
 
 /**
  * Baixa o ícone do site: primeiro os ícones declarados no HTML, depois
- * /favicon.ico e, por último, o serviço de favicons do Google.
+ * /apple-touch-icon.png e /favicon.ico do próprio host, o serviço de ícones do
+ * DuckDuckGo e, por último, o serviço de favicons do Google.
  *
  * @param array<int, string> $candidates
  */
@@ -592,8 +717,10 @@ function link_download_icon(array $candidates, string $host): string
 {
     $urls = $candidates;
     if ($host !== '') {
+        $urls[] = 'https://' . $host . '/apple-touch-icon.png';
         $urls[] = 'https://' . $host . '/favicon.ico';
-        $urls[] = 'https://www.google.com/s2/favicons?domain=' . rawurlencode($host) . '&sz=64';
+        $urls[] = 'https://icons.duckduckgo.com/ip3/' . rawurlencode($host) . '.ico';
+        $urls[] = 'https://www.google.com/s2/favicons?domain=' . rawurlencode($host) . '&sz=128';
     }
 
     foreach (array_unique($urls) as $candidate) {
@@ -607,21 +734,142 @@ function link_download_icon(array $candidates, string $host): string
 }
 
 /**
+ * Consulta o oEmbed público do YouTube (não exige chave de API). Devolve
+ * título, canal e URL da miniatura; null quando o vídeo não existe ou o
+ * serviço não respondeu.
+ *
+ * @return array{title:string, author:string, thumbnail:string}|null
+ */
+function link_youtube_oembed(string $watchUrl): ?array
+{
+    $endpoint = 'https://www.youtube.com/oembed?url=' . rawurlencode($watchUrl) . '&format=json';
+    $response = link_http_get($endpoint, 64 * 1024);
+
+    if ($response === null || $response['status'] < 200 || $response['status'] >= 300 || $response['body'] === '') {
+        return null;
+    }
+
+    $data = json_decode($response['body'], true);
+    if (!is_array($data)) {
+        return null;
+    }
+
+    $thumbnail = (string) ($data['thumbnail_url'] ?? '');
+
+    return [
+        'title'     => link_trim_text(link_clean_text((string) ($data['title'] ?? '')), 300),
+        'author'    => link_trim_text(link_clean_text((string) ($data['author_name'] ?? '')), 120),
+        'thumbnail' => preg_match('#^https?://#i', $thumbnail) === 1 ? $thumbnail : '',
+    ];
+}
+
+/**
+ * Dados de um vídeo do YouTube: título e canal pelo oEmbed e miniatura oficial
+ * baixada para uploads/links (com a miniatura padrão do i.ytimg.com como
+ * reserva). O ícone fica vazio de propósito: o cartão usa o SVG da marca.
+ *
+ * @return array{ok:bool, error:?string, title:string, host:string, thumbnail:string, icon:string, author:string}
+ */
+function link_youtube_metadata(string $videoId): array
+{
+    $host   = 'youtube.com';
+    $result = ['ok' => false, 'error' => 'fetch', 'title' => $host, 'host' => $host, 'thumbnail' => '', 'icon' => '', 'author' => ''];
+
+    $oembed = link_youtube_oembed(link_youtube_watch_url($videoId));
+    if ($oembed !== null) {
+        if ($oembed['title'] !== '') {
+            $result['title'] = $oembed['title'];
+        }
+        $result['author'] = $oembed['author'];
+        if ($oembed['thumbnail'] !== '') {
+            $result['thumbnail'] = link_download_image($oembed['thumbnail']) ?? '';
+        }
+    }
+
+    if ($result['thumbnail'] === '') {
+        $fallback = 'https://i.ytimg.com/vi/' . rawurlencode($videoId) . '/hqdefault.jpg';
+        $result['thumbnail'] = link_download_image($fallback) ?? '';
+    }
+
+    if ($oembed !== null || $result['thumbnail'] !== '') {
+        $result['ok']    = true;
+        $result['error'] = null;
+    }
+
+    return $result;
+}
+
+/**
+ * Ícone de marca (SVG embutido) para os serviços conhecidos: garante um ícone
+ * nítido mesmo quando o site não fornece favicon. Devolve string vazia para os
+ * demais hosts (o cartão usa o favicon baixado ou a inicial do host).
+ *
+ * @param array{provider?:string, host?:string, url?:string} $link
+ */
+function link_brand_key(array $link): string
+{
+    $provider = (string) ($link['provider'] ?? '');
+    $host     = strtolower((string) ($link['host'] ?? ''));
+    if ($host === '') {
+        $host = link_host_from_url((string) ($link['url'] ?? ''));
+    }
+
+    if ($provider === 'youtube' || link_is_youtube_host($host)) {
+        return 'youtube';
+    }
+    if ($host === 'instagram.com' || str_ends_with($host, '.instagram.com')) {
+        return 'instagram';
+    }
+
+    return '';
+}
+
+/**
+ * SVG (24x24) do ícone de marca. As cores são fixas (marcas) e o conteúdo é
+ * constante — pode ser impresso direto no HTML, sem escape.
+ */
+function link_brand_svg(string $key): string
+{
+    switch ($key) {
+        case 'youtube':
+            return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">'
+                . '<path fill="#ff3d3d" d="M21.6 7.2a2.8 2.8 0 0 0-2-2C17.9 4.8 12 4.8 12 4.8s-5.9 0-7.6.4a2.8 2.8 0 0 0-2 2A29 29 0 0 0 2 12a29 29 0 0 0 .4 4.8 2.8 2.8 0 0 0 2 2c1.7.4 7.6.4 7.6.4s5.9 0 7.6-.4a2.8 2.8 0 0 0 2-2A29 29 0 0 0 22 12a29 29 0 0 0-.4-4.8Z"/>'
+                . '<path fill="#ffffff" d="M10 15.2V8.8L15.2 12 10 15.2Z"/>'
+                . '</svg>';
+        case 'instagram':
+            return '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">'
+                . '<rect x="3" y="3" width="18" height="18" rx="5" stroke="#e1306c" stroke-width="2"/>'
+                . '<circle cx="12" cy="12" r="4.2" stroke="#e1306c" stroke-width="2"/>'
+                . '<circle cx="17.2" cy="6.8" r="1.15" fill="#e1306c"/>'
+                . '</svg>';
+    }
+
+    return '';
+}
+
+/**
  * Busca título, miniatura e ícone de uma URL.
  *
  * "ok" é true quando a página respondeu e pôde ser lida; links diretos para
- * imagens usam a própria imagem como miniatura. Em "error": "invalid" (URL
+ * imagens usam a própria imagem como miniatura; vídeos do YouTube usam o
+ * oEmbed (veja link_youtube_metadata()). Em "error": "invalid" (URL
  * inválida), "blocked" (rede local) ou "fetch" (site não respondeu).
  *
- * @return array{ok:bool, error:?string, title:string, host:string, thumbnail:string, icon:string}
+ * @return array{ok:bool, error:?string, title:string, host:string, thumbnail:string, icon:string, author:string}
  */
 function link_fetch_metadata(string $url): array
 {
-    $result = ['ok' => false, 'error' => 'invalid', 'title' => '', 'host' => '', 'thumbnail' => '', 'icon' => ''];
+    $result = ['ok' => false, 'error' => 'invalid', 'title' => '', 'host' => '', 'thumbnail' => '', 'icon' => '', 'author' => ''];
 
     $url = normalize_link_url($url);
     if ($url === null) {
         return $result;
+    }
+
+    // Vídeo do YouTube: oEmbed em vez da página (que vem com tela de consentimento).
+    $videoId = link_youtube_id($url);
+    if ($videoId !== '') {
+        return link_youtube_metadata($videoId);
     }
 
     $host            = link_host_from_url($url);
@@ -656,6 +904,12 @@ function link_fetch_metadata(string $url): array
     $parsed = link_parse_html($response['body'], $finalUrl);
     if ($parsed['title'] !== '') {
         $result['title'] = $parsed['title'];
+    } elseif (link_is_youtube_host($host)) {
+        // Canais e páginas do YouTube também vêm sem título na tela de consentimento.
+        $channel = link_youtube_channel_title($url);
+        if ($channel !== '') {
+            $result['title'] = $channel;
+        }
     }
     if ($parsed['thumbnail'] !== null) {
         $result['thumbnail'] = link_download_image($parsed['thumbnail']) ?? '';
@@ -716,7 +970,9 @@ function link_initial(string $text): string
 
 /**
  * Lista os links salvos (opcionalmente filtrados por categoria), do mais
- * recente para o mais antigo.
+ * recente para o mais antigo. Cada item traz "provider" (youtube|site),
+ * "video_id", "author" (canal), "type" (video|site) e "brand" (chave do ícone
+ * de marca, veja link_brand_svg()), além dos dados de exibição.
  *
  * @return array<int, array<string, mixed>>
  */
@@ -739,6 +995,16 @@ function list_links(?int $categoryId = null): array
         }
         sort_by_name($categories);
 
+        // Links antigos (sem "provider"/"video_id") são classificados pela URL.
+        $provider = (string) ($link['provider'] ?? '');
+        if ($provider === '') {
+            $provider = link_provider_from_url($link['url']);
+        }
+        $videoId = (string) ($link['video_id'] ?? '');
+        if ($videoId === '') {
+            $videoId = link_youtube_id($link['url']);
+        }
+
         $list[] = [
             'id'            => $link['id'],
             'url'           => $link['url'],
@@ -748,6 +1014,11 @@ function list_links(?int $categoryId = null): array
             'thumbnail_url' => link_asset_url($link['thumbnail']),
             'icon'          => $link['icon'],
             'icon_url'      => link_asset_url($link['icon']),
+            'provider'      => $provider,
+            'video_id'      => $videoId,
+            'author'        => (string) ($link['author'] ?? ''),
+            'type'          => $videoId !== '' ? 'video' : 'site',
+            'brand'         => link_brand_key(['provider' => $provider, 'host' => $link['host'], 'url' => $link['url']]),
             'created_at'    => $link['created_at'],
             'categories'    => $categories,
         ];
@@ -792,9 +1063,10 @@ function find_link_by_url(string $url): ?array
 
 /**
  * Registra um link salvo e devolve o ID gerado. Categorias inexistentes são
- * ignoradas.
+ * ignoradas. "provider", "video_id" e "author" são opcionais (links de sites
+ * ficam com os três vazios; vídeos do YouTube guardam o ID e o canal).
  *
- * @param array{url:string, title?:string, host?:string, thumbnail?:string, icon?:string, created_at?:string, categories?:array<int, int|string>} $fields
+ * @param array{url:string, title?:string, host?:string, thumbnail?:string, icon?:string, provider?:string, video_id?:string, author?:string, created_at?:string, categories?:array<int, int|string>} $fields
  */
 function create_link(array $fields): int
 {
@@ -805,13 +1077,18 @@ function create_link(array $fields): int
 
         $id = $data['next_link_id']++;
 
+        $url = (string) ($fields['url'] ?? '');
+
         $data['links'][] = [
             'id'         => $id,
-            'url'        => (string) ($fields['url'] ?? ''),
+            'url'        => $url,
             'title'      => (string) ($fields['title'] ?? ''),
             'host'       => (string) ($fields['host'] ?? ''),
             'thumbnail'  => (string) ($fields['thumbnail'] ?? ''),
             'icon'       => (string) ($fields['icon'] ?? ''),
+            'provider'   => (string) ($fields['provider'] ?? link_provider_from_url($url)),
+            'video_id'   => (string) ($fields['video_id'] ?? link_youtube_id($url)),
+            'author'     => (string) ($fields['author'] ?? ''),
             'created_at' => (string) ($fields['created_at'] ?? date('c')),
             'categories' => $categoryIds,
         ];

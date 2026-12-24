@@ -1580,6 +1580,31 @@ select option {
     margin-top: 18px;
 }
 
+.link-section {
+    margin-top: 6px;
+}
+
+.link-section + .link-section {
+    margin-top: 26px;
+}
+
+.link-section-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 22px 0 0;
+    font-size: 1.02rem;
+    font-weight: 600;
+}
+
+.link-section-title .count {
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--muted);
+    font-size: 0.74rem;
+}
+
 .link-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
@@ -1667,6 +1692,63 @@ select option {
     font-size: 0.82rem;
     font-weight: 700;
     color: var(--accent);
+}
+
+/* Ícones de marca (SVG embutido) para YouTube e Instagram */
+.link-icon-brand {
+    display: grid;
+    place-items: center;
+    padding: 3px;
+}
+
+.link-icon-brand svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.link-icon-youtube {
+    background: rgba(255, 61, 61, 0.14);
+    border-color: rgba(255, 61, 61, 0.4);
+}
+
+.link-icon-instagram {
+    background: rgba(225, 48, 108, 0.14);
+    border-color: rgba(225, 48, 108, 0.4);
+}
+
+/* Selo de reprodução nos cartões de vídeo do YouTube */
+.link-play {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 52px;
+    height: 52px;
+    margin: -26px 0 0 -26px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.9);
+    background: rgba(7, 21, 36, 0.72);
+    pointer-events: none;
+    transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+.link-play::before {
+    content: "";
+    width: 0;
+    height: 0;
+    margin-left: 5px;
+    border-style: solid;
+    border-width: 10px 0 10px 17px;
+    border-color: transparent transparent transparent #ffffff;
+}
+
+.link-thumb:hover .link-play,
+.link-thumb:focus-visible .link-play {
+    transform: scale(1.08);
+    background: rgba(255, 61, 61, 0.9);
+    border-color: #ffffff;
 }
 
 .link-head-text {

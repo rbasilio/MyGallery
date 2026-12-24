@@ -29,7 +29,7 @@ declare(strict_types=1);
  *     "next_link_id": 2,
  *     "categories": [ { "id": 1, "name": "Viagens", "created_at": "..." } ],
  *     "images":     [ { "id": 1, "filename": "...", "categories": [1, 2], ... } ],
- *     "links":      [ { "id": 1, "url": "https://...", "title": "...", "thumbnail": "...", "icon": "...", "categories": [1], ... } ]
+ *     "links":      [ { "id": 1, "url": "https://...", "title": "...", "thumbnail": "...", "icon": "...", "provider": "youtube", "video_id": "dQw4w9WgXcQ", "author": "Canal", "categories": [1], ... } ]
  * }
  *
  * Versões antigas guardavam tudo (inclusive categorias, imagens e links) no
@@ -181,7 +181,9 @@ function store_normalize_content(array $data): array
         ];
     }
 
-    // Links salvos: "thumbnail" e "icon" são nomes de arquivo em uploads/links.
+    // Links salvos: "thumbnail" e "icon" são nomes de arquivo em uploads/links;
+    // "provider" (youtube|site), "video_id" e "author" (canal) são opcionais
+    // (links antigos ficam com eles vazios e são classificados pela URL).
     $links = [];
     foreach ((array) ($data['links'] ?? []) as $link) {
         if (!is_array($link) || !isset($link['id'], $link['url'])) {
@@ -196,6 +198,9 @@ function store_normalize_content(array $data): array
             'host'       => (string) ($link['host'] ?? ''),
             'thumbnail'  => (string) ($link['thumbnail'] ?? ''),
             'icon'       => (string) ($link['icon'] ?? ''),
+            'provider'   => (string) ($link['provider'] ?? ''),
+            'video_id'   => (string) ($link['video_id'] ?? ''),
+            'author'     => (string) ($link['author'] ?? ''),
             'created_at' => (string) ($link['created_at'] ?? date('c')),
             'categories' => array_values(array_unique(array_filter($ids, static fn (int $id): bool => $id > 0))),
         ];
@@ -756,6 +761,9 @@ function store_merge_legacy_content(array $data, array $legacy): array
             'host'       => (string) $link['host'],
             'thumbnail'  => (string) $link['thumbnail'],
             'icon'       => (string) $link['icon'],
+            'provider'   => (string) ($link['provider'] ?? ''),
+            'video_id'   => (string) ($link['video_id'] ?? ''),
+            'author'     => (string) ($link['author'] ?? ''),
             'created_at' => (string) $link['created_at'],
             'categories' => array_values(array_unique($categoryIds)),
         ];
