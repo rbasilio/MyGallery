@@ -89,7 +89,7 @@ return [
 
     /* ------------------------------ Saved links (links.php) -------------- */
     'links.title'                      => 'Saved links',
-    'links.intro'                      => 'Paste a site link or a YouTube video to keep its title, thumbnail, icon and URL. For YouTube videos the server uses oEmbed and downloads the official thumbnail; for other sites it reads the source page. Assign each link to the categories below.',
+    'links.intro'                      => 'Paste a site link or a YouTube video to keep its title, thumbnail, icon and URL. For YouTube videos the server uses oEmbed and downloads the official thumbnail; for other sites it reads the source page and, when there is no real title, uses an excerpt of the content description (the post caption, on Instagram). Assign each link to the categories below.',
     'links.url_label'                  => 'Link (URL)',
     'links.url_placeholder'            => 'https://www.youtube.com/watch?v=... or https://example.com/page',
     'links.categories_label'           => 'Link categories',

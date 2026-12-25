@@ -9,9 +9,13 @@ declare(strict_types=1);
  *   1. valida a URL (apenas http/https) e bloqueia destinos da rede local
  *      (SSRF: localhost, faixas privadas/reservadas e redirecionamentos para
  *      esses endereços);
- *   2. lê o HTML da página (limitado a MAX_LINK_HTML_BYTES) e extrai
- *      og:title/twitter:title/<title>, og:image/twitter:image e os ícones
- *      declarados (apple-touch-icon/icon);
+ *   2. lê o HTML da página (limitado a MAX_LINK_HTML_BYTES, ou a
+ *      MAX_LINK_YOUTUBE_HTML_BYTES no YouTube) e extrai
+ *      og:title/twitter:title/<title>, og:description/twitter:description/
+ *      description, og:image/twitter:image e os ícones declarados
+ *      (apple-touch-icon/icon); quando o título não serve (vazio ou só o nome
+ *      do serviço/host), o cartão fica com um trecho da descrição — veja
+ *      link_title_from_meta();
  *   3. baixa a miniatura e o ícone (limitados a MAX_LINK_ASSET_BYTES),
  *      validando o tipo real da imagem; sem ícone declarado, tenta
  *      /favicon.ico e, por último, o serviço de favicons do Google;
@@ -19,15 +23,21 @@ declare(strict_types=1);
  *
  * Sites que exigem login ou bloqueiam robôs (Instagram, por exemplo, em
  * algumas situações) podem não devolver as tags: nesse caso o link é salvo
- * com o título padrão (o host) e sem miniatura.
+ * com o título padrão (o host) e sem miniatura. No Instagram o og:title vem
+ * como "Nome no Instagram: "legenda"" e o og:description como "2 mil
+ * curtidas, 10 comentários - usuario em 10 de maio de 2026: "legenda"";
+ * link_instagram_title() guarda só a legenda (ou o nome do perfil, quando o
+ * post não tem texto).
  *
  * Vídeos do YouTube (watch, youtu.be, shorts, embed, live, m./music.) têm um
  * caminho próprio: a URL é normalizada para o formato "watch?v=ID" (assim o
  * mesmo vídeo salvo por endereços diferentes é reconhecido como duplicata) e
- * os dados vêm do oEmbed público (título, canal e miniatura oficial), já que a
- * página do YouTube devolve uma tela de consentimento para robôs. O ícone
- * desses cartões (e dos links do Instagram) é um SVG embutido — veja
- * link_brand_svg() — e os demais sites usam o favicon baixado.
+ * os dados vêm do oEmbed público (título, canal e miniatura oficial). Canais e
+ * playlists leem a própria página do YouTube, que só entrega o conteúdo com o
+ * cookie de consentimento (LINK_YOUTUBE_COOKIE); sem ele vem a tela "Antes de
+ * você continuar", sem título. O ícone desses cartões (e dos links do
+ * Instagram) é um SVG embutido — veja link_brand_svg() — e os demais sites
+ * usam o favicon baixado.
  */
 
 /* --------------------------------------------------------------------------
@@ -273,8 +283,18 @@ function link_host_is_public(string $url): bool
  */
 function link_http_once(string $url, int $maxBytes): ?array
 {
-    $agent  = 'Mozilla/5.0 (compatible; MinhaGaleria/1.0; link preview)';
-    $accept = 'Accept: text/html,application/xhtml+xml,image/avif,image/webp,image/*;q=0.8,*/*;q=0.5';
+    $agent   = 'Mozilla/5.0 (compatible; MinhaGaleria/1.0; link preview)';
+    $headers = [
+        'Accept: text/html,application/xhtml+xml,image/avif,image/webp,image/*;q=0.8,*/*;q=0.5',
+        'Accept-Language: pt-BR,pt;q=0.9,en;q=0.8',
+    ];
+
+    // A página do YouTube (canais, playlists) só entrega o conteúdo com o
+    // cookie de consentimento; sem ele vem a tela "Antes de você continuar",
+    // sem título nem miniatura.
+    if (link_is_youtube_host(link_host_from_url($url))) {
+        $headers[] = 'Cookie: ' . LINK_YOUTUBE_COOKIE;
+    }
 
     if (function_exists('curl_init')) {
         $handle = curl_init($url);
@@ -291,7 +311,7 @@ function link_http_once(string $url, int $maxBytes): ?array
             CURLOPT_TIMEOUT        => LINK_FETCH_TIMEOUT,
             CURLOPT_USERAGENT      => $agent,
             CURLOPT_ENCODING       => '',
-            CURLOPT_HTTPHEADER     => [$accept, 'Accept-Language: pt-BR,pt;q=0.9,en;q=0.8'],
+            CURLOPT_HTTPHEADER     => $headers,
             CURLOPT_HEADERFUNCTION => static function ($ch, string $header) use (&$location, &$type): int {
                 $trimmed = trim($header);
                 if (stripos($trimmed, 'location:') === 0) {
@@ -333,7 +353,7 @@ function link_http_once(string $url, int $maxBytes): ?array
     $context = stream_context_create([
         'http' => [
             'method'          => 'GET',
-            'header'          => "User-Agent: {$agent}\r\n{$accept}\r\nAccept-Language: pt-BR,pt;q=0.9,en;q=0.8\r\n",
+            'header'          => "User-Agent: {$agent}\r\n" . implode("\r\n", $headers) . "\r\n",
             'timeout'         => LINK_FETCH_TIMEOUT,
             'follow_location' => 0,
             'max_redirects'   => 1,
@@ -542,7 +562,211 @@ function link_parse_tag_attributes(string $tag): array
 }
 
 /**
- * Extrai título, miniatura e ícone do HTML da página.
+ * Host pertence ao Instagram (instagram.com e subdomínios)?
+ */
+function link_is_instagram_host(string $host): bool
+{
+    $host = strtolower(trim($host, '.'));
+
+    return $host === 'instagram.com' || str_ends_with($host, '.instagram.com');
+}
+
+/**
+ * Texto em minúsculas (com mbstring quando disponível).
+ */
+function link_lower(string $value): string
+{
+    return function_exists('mb_strtolower') ? mb_strtolower($value, 'UTF-8') : strtolower($value);
+}
+
+/**
+ * Limita o texto a $max caracteres, cortando numa fronteira de palavra e
+ * acrescentando "…" quando precisa cortar.
+ */
+function link_excerpt_text(string $value, int $max): string
+{
+    $value  = trim($value);
+    $length = function_exists('mb_strlen') ? mb_strlen($value, 'UTF-8') : strlen($value);
+    if ($length <= $max) {
+        return $value;
+    }
+
+    $cut   = rtrim(link_trim_text($value, max(1, $max - 1)));
+    $space = function_exists('mb_strrpos') ? mb_strrpos($cut, ' ', 0, 'UTF-8') : strrpos($cut, ' ');
+    if ($space !== false && $space > (int) ($max * 0.6)) {
+        $cut = link_trim_text($cut, (int) $space);
+    }
+
+    return rtrim($cut, " \t.,;:-") . '…';
+}
+
+/**
+ * Texto entre aspas no fim da meta tag ("...: "legenda""), que é como o
+ * Instagram (e alguns sites) guardam a descrição do post. '' quando não há.
+ */
+function link_quoted_text(string $value): string
+{
+    if (preg_match('/:\s*"(.*?)(?:"\s*\.?)?$/su', link_clean_text($value), $matches) !== 1) {
+        return '';
+    }
+
+    return link_clean_text($matches[1]);
+}
+
+/**
+ * Texto da descrição da página (og:description, twitter:description ou
+ * description), já limpo.
+ *
+ * @param array<string, string> $meta
+ */
+function link_meta_description(array $meta): string
+{
+    foreach (['og:description', 'twitter:description', 'description'] as $key) {
+        $text = link_clean_text((string) ($meta[$key] ?? ''));
+        if ($text !== '') {
+            return $text;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * Trecho aproveitável de uma descrição: o texto entre aspas, quando houver
+ * ("2 mil curtidas, 10 comentários - usuario em 10 de maio de 2026: "legenda""),
+ * ou a própria descrição.
+ */
+function link_description_excerpt(string $description): string
+{
+    $description = link_clean_text($description);
+    if ($description === '') {
+        return '';
+    }
+
+    $quoted = link_quoted_text($description);
+
+    return $quoted !== '' ? $quoted : $description;
+}
+
+/**
+ * Título "limpo" de uma página do Instagram: a legenda do post ou, quando o
+ * post não tem texto, o nome do perfil (com o @usuario, se a página informar).
+ *
+ * O Instagram publica o og:title como "Nome no Instagram: "legenda"" (uma
+ * legenda longa vem cortada, sem a aspa final), o twitter:title como
+ * "Nome (@usuario) • Reel do Instagram" e o og:description como "2 mil
+ * curtidas, 10 comentários - usuario em 10 de maio de 2026: "legenda"".
+ */
+function link_instagram_title(string $title): string
+{
+    $title = link_clean_text($title);
+    if ($title === '') {
+        return '';
+    }
+
+    $caption = link_quoted_text($title);
+    if ($caption !== '') {
+        return $caption;
+    }
+
+    // Sem legenda: sobra o nome do perfil.
+    $title = (string) preg_replace('/:\s*"\s*"?\s*$/u', '', $title);
+    $title = (string) preg_replace('/\s*•.*$/us', '', $title);
+    $title = (string) preg_replace('/\s+(?:no|on)\s+Instagram$/iu', '', $title);
+
+    return link_clean_text($title);
+}
+
+/**
+ * O texto é só o nome do serviço (Instagram, YouTube...) ou do host, sem
+ * valor como título do cartão?
+ */
+function link_title_is_generic(string $title, string $host = '', string $siteName = ''): bool
+{
+    $key = link_lower(link_clean_text($title));
+    if ($key === '') {
+        return true;
+    }
+
+    $generic = ['instagram', 'youtube', 'facebook', 'tiktok', 'twitter', 'linkedin', 'pinterest', 'x'];
+    $host    = link_lower(trim($host));
+    if ($host !== '') {
+        $generic[] = $host;
+        $generic[] = (string) preg_replace('/\.[a-z.]+$/', '', $host); // "youtube" de "youtube.com"
+    }
+    if ($siteName !== '') {
+        $generic[] = link_lower(link_clean_text($siteName));
+    }
+
+    return in_array($key, $generic, true);
+}
+
+/**
+ * Escolhe o título do cartão com o que a página oferece: o título (og:title,
+ * twitter:title, <title> e og:site_name) e, quando ele não serve (vazio, só o
+ * nome do serviço ou o host), um trecho da descrição. No Instagram vale a
+ * legenda do post (veja link_instagram_title()).
+ *
+ * @param array<string, string> $meta
+ */
+function link_title_from_meta(array $meta, string $titleTag, string $baseUrl): string
+{
+    $host        = link_host_from_url($baseUrl);
+    $siteName    = link_clean_text((string) ($meta['og:site_name'] ?? ''));
+    $description = link_meta_description($meta);
+    $instagram   = link_is_instagram_host($host);
+
+    $titles = [
+        link_clean_text((string) ($meta['og:title'] ?? '')),
+        link_clean_text((string) ($meta['twitter:title'] ?? '')),
+        link_clean_text($titleTag),
+        $siteName,
+    ];
+
+    if ($instagram) {
+        // A legenda do post vem no og:title ou na descrição, sempre entre
+        // aspas; sem ela, o twitter:title traz o perfil com o @usuario
+        // ("Nome (@usuario) • Reel do Instagram").
+        $caption    = link_quoted_text($titles[0]);
+        $candidates = [
+            $caption !== '' ? $caption : link_quoted_text($description),
+            $titles[1],
+            $titles[0],
+            $titles[2],
+            $titles[3],
+        ];
+    } else {
+        $candidates = $titles;
+    }
+
+    foreach ($candidates as $candidate) {
+        $text = $instagram ? link_instagram_title($candidate) : $candidate;
+        if (!link_title_is_generic($text, $host, $siteName)) {
+            return $text;
+        }
+    }
+
+    // Sem título aproveitável: um trecho da descrição do post.
+    $excerpt = link_description_excerpt($description);
+    if (!link_title_is_generic($excerpt, $host, $siteName)) {
+        return $excerpt;
+    }
+
+    // Último recurso: o primeiro título não vazio, mesmo repetindo o serviço.
+    foreach ($candidates as $candidate) {
+        $text = $instagram ? link_instagram_title($candidate) : $candidate;
+        if ($text !== '') {
+            return $text;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * Extrai título, miniatura e ícone do HTML da página. O título vem de
+ * link_title_from_meta(), que prefere o texto do conteúdo (a legenda do post,
+ * no Instagram) a nomes genéricos do serviço.
  *
  * @return array{title:string, thumbnail:?string, icon:?string}
  */
@@ -583,10 +807,7 @@ function link_parse_html(string $html, string $baseUrl): array
         }
     }
 
-    $candidateTitle = (string) ($meta['og:title'] ?? '');
-    if ($candidateTitle === '') {
-        $candidateTitle = (string) ($meta['twitter:title'] ?? ($title !== '' ? $title : ($meta['og:site_name'] ?? '')));
-    }
+    $candidateTitle = link_title_from_meta($meta, $title, $baseUrl);
 
     $thumbRef = (string) ($meta['og:image'] ?? '');
     if ($thumbRef === '') {
@@ -600,7 +821,7 @@ function link_parse_html(string $html, string $baseUrl): array
     usort($icons, static fn (array $a, array $b): int => $b['score'] <=> $a['score']);
 
     return [
-        'title'     => link_trim_text($candidateTitle, 300),
+        'title'     => link_excerpt_text($candidateTitle, 300),
         'thumbnail' => $thumbRef !== '' ? link_resolve_url($baseUrl, $thumbRef) : null,
         'icon'      => isset($icons[0]) ? link_resolve_url($baseUrl, (string) $icons[0]['href']) : null,
     ];
@@ -817,7 +1038,7 @@ function link_brand_key(array $link): string
     if ($provider === 'youtube' || link_is_youtube_host($host)) {
         return 'youtube';
     }
-    if ($host === 'instagram.com' || str_ends_with($host, '.instagram.com')) {
+    if (link_is_instagram_host($host)) {
         return 'instagram';
     }
 
@@ -927,7 +1148,7 @@ function link_fetch_metadata(string $url): array
         return $result;
     }
 
-    // Vídeo do YouTube: oEmbed em vez da página (que vem com tela de consentimento).
+    // Vídeo do YouTube: oEmbed (título, canal e miniatura oficial) em vez da página.
     $videoId = link_youtube_id($url);
     if ($videoId !== '') {
         return link_youtube_metadata($videoId);
@@ -942,7 +1163,10 @@ function link_fetch_metadata(string $url): array
         return $result;
     }
 
-    $response = link_http_get($url, MAX_LINK_HTML_BYTES);
+    // No YouTube (canal, playlist) as meta tags só aparecem depois de quase
+    // 900 KB de scripts no <head>.
+    $limit    = link_is_youtube_host($host) ? MAX_LINK_YOUTUBE_HTML_BYTES : MAX_LINK_HTML_BYTES;
+    $response = link_http_get($url, $limit);
     if ($response === null || $response['status'] < 200 || $response['status'] >= 400) {
         $result['error'] = 'fetch';
         return $result;
@@ -966,7 +1190,7 @@ function link_fetch_metadata(string $url): array
     if ($parsed['title'] !== '') {
         $result['title'] = $parsed['title'];
     } elseif (link_is_youtube_host($host)) {
-        // Canais e páginas do YouTube também vêm sem título na tela de consentimento.
+        // Página do YouTube sem meta tags: usa o @canal (ou /c/nome) da URL.
         $channel = link_youtube_channel_title($url);
         if ($channel !== '') {
             $result['title'] = $channel;
@@ -1030,11 +1254,137 @@ function link_initial(string $text): string
 }
 
 /**
+ * Título exibido no cartão: limpa o título do Instagram gravado por versões
+ * anteriores ("Nome no Instagram: "legenda"" vira a legenda) e usa o host
+ * quando não há título.
+ *
+ * @param array{title?:string, host?:string} $link
+ */
+function link_display_title(array $link): string
+{
+    $title = (string) ($link['title'] ?? '');
+    $host  = (string) ($link['host'] ?? '');
+
+    if ($title !== '' && link_is_instagram_host($host)) {
+        $clean = link_instagram_title($title);
+        if (!link_title_is_generic($clean, $host)) {
+            $title = $clean;
+        }
+    }
+
+    return $title !== '' ? $title : $host;
+}
+
+/**
+ * Link antigo cujo título guardado não serve para o cartão: é só o nome do
+ * serviço ("Instagram", "YouTube"...) ou o host e ainda não passou pela busca
+ * nova de título. Vale reler a página de origem, o que fica registrado em
+ * "title_checked" para não repetir a requisição a cada carregamento.
+ *
+ * @param array{title?:string, host?:string, title_checked?:bool} $link
+ */
+function link_needs_title_refresh(array $link): bool
+{
+    if (!empty($link['title_checked'])) {
+        return false;
+    }
+
+    $host  = (string) ($link['host'] ?? '');
+    $title = link_display_title($link);
+
+    // Título vazio ou igual ao host é o resultado normal de um site que
+    // bloqueia robôs: não vale outra requisição.
+    return $title !== '' && $title !== $host && link_title_is_generic($title, $host);
+}
+
+/**
+ * Relê a página de origem dos links antigos que ficaram com um título genérico
+ * (veja link_needs_title_refresh()) e grava o título encontrado, junto do canal
+ * e das imagens que faltavam. Devolve quantos links receberam um título novo.
+ * No máximo $limit links são revistos por chamada (LINK_TITLE_REFRESH_LIMIT).
+ */
+function link_refresh_generic_titles(int $limit = LINK_TITLE_REFRESH_LIMIT): int
+{
+    $pending = [];
+    if ($limit > 0) {
+        foreach (store_read()['links'] as $link) {
+            if (link_needs_title_refresh($link)) {
+                $pending[] = $link;
+                if (count($pending) >= $limit) {
+                    break;
+                }
+            }
+        }
+    }
+
+    if ($pending === []) {
+        return 0;
+    }
+
+    $refreshed = [];
+    foreach ($pending as $link) {
+        $metadata = link_fetch_metadata((string) $link['url']);
+        $title    = (string) $metadata['title'];
+
+        if ($title === '' || link_title_is_generic($title, (string) ($link['host'] ?? ''))) {
+            // Nada melhor: descarta as imagens baixadas e marca o link como
+            // já verificado, para não repetir a tentativa.
+            link_remove_asset((string) $metadata['thumbnail']);
+            link_remove_asset((string) $metadata['icon']);
+            $refreshed[(int) $link['id']] = null;
+            continue;
+        }
+
+        // Miniaturas e ícones que o link já tem são mantidos.
+        if ((string) ($link['thumbnail'] ?? '') !== '') {
+            link_remove_asset((string) $metadata['thumbnail']);
+        }
+        if ((string) ($link['icon'] ?? '') !== '') {
+            link_remove_asset((string) $metadata['icon']);
+        }
+
+        $refreshed[(int) $link['id']] = $metadata;
+    }
+
+    $count = 0;
+    store_update(static function (array &$data) use ($refreshed, &$count): void {
+        foreach ($data['links'] as &$link) {
+            $id = (int) $link['id'];
+            if (!array_key_exists($id, $refreshed)) {
+                continue;
+            }
+
+            $link['title_checked'] = true;
+            $metadata              = $refreshed[$id];
+            if ($metadata === null) {
+                continue;
+            }
+
+            $link['title'] = (string) $metadata['title'];
+            if ((string) $link['author'] === '') {
+                $link['author'] = (string) $metadata['author'];
+            }
+            if ((string) $link['thumbnail'] === '') {
+                $link['thumbnail'] = (string) $metadata['thumbnail'];
+            }
+            if ((string) $link['icon'] === '') {
+                $link['icon'] = (string) $metadata['icon'];
+            }
+            $count++;
+        }
+        unset($link);
+    });
+
+    return $count;
+}
+
+/**
  * Lista os links salvos (opcionalmente filtrados por categoria), do mais
  * recente para o mais antigo. Cada item traz "provider" (youtube|site),
  * "video_id", "author" (canal), "type" (video|site), "brand" (chave do ícone
  * de marca, veja link_brand_svg()) e "kind" (tipo de conteúdo do rótulo do
- * cartão, veja link_kind_key()), além dos dados de exibição.
+ * cartão, veja link_kind_key()), além dos dados de exibição. O "title" já vem
+ * limpo por link_display_title().
  *
  * @return array<int, array<string, mixed>>
  */
@@ -1070,7 +1420,7 @@ function list_links(?int $categoryId = null): array
         $list[] = [
             'id'            => $link['id'],
             'url'           => $link['url'],
-            'title'         => $link['title'] !== '' ? $link['title'] : $link['host'],
+            'title'         => link_excerpt_text(link_display_title($link), 300),
             'host'          => $link['host'],
             'thumbnail'     => $link['thumbnail'],
             'thumbnail_url' => link_asset_url($link['thumbnail']),

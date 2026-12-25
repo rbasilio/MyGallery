@@ -124,6 +124,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 /* --------------------------------------------------------------------------
  * Página
  * ----------------------------------------------------------------------- */
+// Links antigos que ficaram só com o nome do serviço no título ("Instagram")
+// buscam o título de novo no site de origem, uma única vez.
+link_refresh_generic_titles();
+
 $categories = all_categories();
 
 $activeCategory = isset($_GET['category']) ? (int) $_GET['category'] : 0;

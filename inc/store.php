@@ -184,6 +184,8 @@ function store_normalize_content(array $data): array
     // Links salvos: "thumbnail" e "icon" são nomes de arquivo em uploads/links;
     // "provider" (youtube|site), "video_id" e "author" (canal) são opcionais
     // (links antigos ficam com eles vazios e são classificados pela URL).
+    // "title_checked" marca os links cujo título já foi buscado de novo depois
+    // de ficarem só com o nome do serviço (veja link_refresh_generic_titles()).
     $links = [];
     foreach ((array) ($data['links'] ?? []) as $link) {
         if (!is_array($link) || !isset($link['id'], $link['url'])) {
@@ -192,17 +194,18 @@ function store_normalize_content(array $data): array
         $ids = array_map('intval', (array) ($link['categories'] ?? []));
 
         $links[] = [
-            'id'         => (int) $link['id'],
-            'url'        => (string) $link['url'],
-            'title'      => (string) ($link['title'] ?? ''),
-            'host'       => (string) ($link['host'] ?? ''),
-            'thumbnail'  => (string) ($link['thumbnail'] ?? ''),
-            'icon'       => (string) ($link['icon'] ?? ''),
-            'provider'   => (string) ($link['provider'] ?? ''),
-            'video_id'   => (string) ($link['video_id'] ?? ''),
-            'author'     => (string) ($link['author'] ?? ''),
-            'created_at' => (string) ($link['created_at'] ?? date('c')),
-            'categories' => array_values(array_unique(array_filter($ids, static fn (int $id): bool => $id > 0))),
+            'id'            => (int) $link['id'],
+            'url'           => (string) $link['url'],
+            'title'         => (string) ($link['title'] ?? ''),
+            'host'          => (string) ($link['host'] ?? ''),
+            'thumbnail'     => (string) ($link['thumbnail'] ?? ''),
+            'icon'          => (string) ($link['icon'] ?? ''),
+            'provider'      => (string) ($link['provider'] ?? ''),
+            'video_id'      => (string) ($link['video_id'] ?? ''),
+            'author'        => (string) ($link['author'] ?? ''),
+            'created_at'    => (string) ($link['created_at'] ?? date('c')),
+            'categories'    => array_values(array_unique(array_filter($ids, static fn (int $id): bool => $id > 0))),
+            'title_checked' => (bool) ($link['title_checked'] ?? false),
         ];
     }
 

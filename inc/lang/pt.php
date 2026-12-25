@@ -89,7 +89,7 @@ return [
 
     /* ------------------------------ Links salvos (links.php) ------------- */
     'links.title'                      => 'Links salvos',
-    'links.intro'                      => 'Cole um link de site ou de vídeo do YouTube para guardar o título, a miniatura, o ícone e a URL. Para vídeos do YouTube o servidor usa o oEmbed e baixa a miniatura oficial; nos demais sites lê a página de origem. Classifique cada link nas categorias abaixo.',
+    'links.intro'                      => 'Cole um link de site ou de vídeo do YouTube para guardar o título, a miniatura, o ícone e a URL. Para vídeos do YouTube o servidor usa o oEmbed e baixa a miniatura oficial; nos demais sites lê a página de origem e, quando ela não tem um título próprio, usa um trecho da descrição do conteúdo (a legenda do post, no Instagram). Classifique cada link nas categorias abaixo.',
     'links.url_label'                  => 'Link (URL)',
     'links.url_placeholder'            => 'https://www.youtube.com/watch?v=... ou https://exemplo.com/pagina',
     'links.categories_label'           => 'Categorias do link',

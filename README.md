@@ -204,8 +204,11 @@ Todos os ajustes ficam em `inc/config.php`:
 | `MAX_FILES_PER_UPLOAD` | `30`                            | Máximo de arquivos por lote                  |
 | `ALLOWED_MIME`         | jpeg, png, gif, webp, avif      | Tipos aceitos e extensão usada ao salvar     |
 | `MAX_LINK_HTML_BYTES`  | `400 * 1024`                    | Limite de HTML lido ao buscar dados de um link |
+| `MAX_LINK_YOUTUBE_HTML_BYTES` | `1536 * 1024`            | Limite de HTML nas páginas do YouTube (as meta tags vêm depois dos scripts) |
 | `MAX_LINK_ASSET_BYTES` | `3 * 1024 * 1024`               | Limite de cada miniatura/ícone baixado       |
 | `LINK_FETCH_TIMEOUT`   | `12`                            | Tempo máximo (s) de cada requisição remota   |
+| `LINK_YOUTUBE_COOKIE`  | `CONSENT=YES+…`                 | Cookie de consentimento enviado ao YouTube   |
+| `LINK_TITLE_REFRESH_LIMIT` | `2`                         | Links antigos com título genérico relidos por carregamento |
 | `LINK_ASSET_DIR` / `LINK_ASSET_URL` | `uploads/links/`   | Pasta e URL das imagens dos links salvos     |
 | `TIMEZONE`             | `America/Sao_Paulo`             | Fuso usado nas datas exibidas                |
 | `APP_LANGS`            | `pt`, `en`                      | Idiomas da interface e rótulo do seletor     |

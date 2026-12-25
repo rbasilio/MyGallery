@@ -46,6 +46,29 @@ const MAX_LINK_HTML_BYTES  = 400 * 1024; // 400 KB de HTML
 const MAX_LINK_ASSET_BYTES = 3 * 1024 * 1024; // 3 MB por imagem
 const LINK_FETCH_TIMEOUT   = 12; // segundos por requisição remota
 
+/*
+ * Consentimento de cookies do YouTube: sem ele as páginas do serviço (canais,
+ * playlists) devolvem a tela "Antes de você continuar", sem título nem
+ * miniatura. Enviado apenas nas requisições para hosts do YouTube.
+ */
+const LINK_YOUTUBE_COOKIE = 'CONSENT=YES+cb.20210328-17-p0.en+FX+000; SOCS=CAISEwgDEgk0ODE3Nzk3MjQaAmVuIAEaBgiA_LyaBg';
+
+/*
+ * Páginas do YouTube (canal, playlist) só trazem título, descrição e
+ * miniatura depois de quase 900 KB de scripts no <head>; por isso o limite de
+ * HTML é maior nesses hosts.
+ */
+const MAX_LINK_YOUTUBE_HTML_BYTES = 1536 * 1024; // 1,5 MB de HTML
+
+/*
+ * Links antigos cujo título guardado é só o nome do serviço ("Instagram") ou o
+ * host têm o título buscado de novo no site de origem, uma única vez (veja
+ * link_refresh_generic_titles()). Para a lista não ficar lenta quando há muitos
+ * pendentes, no máximo LINK_TITLE_REFRESH_LIMIT links são revistos por
+ * carregamento da página.
+ */
+const LINK_TITLE_REFRESH_LIMIT = 2;
+
 /** Tipos MIME aceitos => extensão usada ao salvar. */
 const ALLOWED_MIME = [
     'image/jpeg' => 'jpg',
