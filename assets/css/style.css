@@ -1818,6 +1818,124 @@ select option {
     margin: 0 0 0 auto;
 }
 
+/* ------------------------------ Ajuda (?) ------------------------------- */
+
+/* Título da funcionalidade com o ícone "?" ao lado: a explicação fica em um
+   balão flutuante, fora do fluxo da página (ver help_tip() em helpers.php). */
+.title-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 6px;
+}
+
+/* A margem do título passa a ser controlada pela linha (título + ícone). */
+.title-row > h1,
+.title-row > h2 {
+    min-width: 0;
+    margin: 0;
+}
+
+.help-tip {
+    position: relative;
+    display: inline-flex;
+    flex: 0 0 auto;
+}
+
+.help-tip-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 1px solid var(--border-strong);
+    border-radius: 50%;
+    background: var(--surface-2);
+    color: var(--muted);
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    line-height: 1;
+    cursor: help;
+    transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.help-tip-btn:hover,
+.help-tip-btn:focus-visible {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-contrast);
+    outline: none;
+}
+
+.help-tip-btn:focus-visible {
+    box-shadow: var(--focus);
+}
+
+/* Fechado fica "display: none" para não gerar rolagem horizontal no celular. */
+.help-tip-bubble {
+    position: absolute;
+    top: calc(100% + 10px);
+    left: -10px;
+    z-index: 60;
+    display: none;
+    width: min(340px, calc(100vw - 56px));
+    padding: 12px 14px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    box-shadow: var(--shadow);
+    color: var(--text);
+    font-size: 0.82rem;
+    font-weight: 400;
+    line-height: 1.45;
+    letter-spacing: 0;
+    text-align: left;
+    white-space: normal;
+    pointer-events: none;
+}
+
+/* Setinha do balão apontando para o ícone. */
+.help-tip-bubble::before {
+    content: "";
+    position: absolute;
+    top: -6px;
+    left: 15px;
+    width: 10px;
+    height: 10px;
+    border-top: 1px solid var(--border-strong);
+    border-left: 1px solid var(--border-strong);
+    background: var(--surface-2);
+    transform: rotate(45deg);
+}
+
+/* Visível ao passar o mouse, ao focar pelo teclado e quando fixado por clique. */
+.help-tip:hover .help-tip-bubble,
+.help-tip-btn:focus-visible + .help-tip-bubble,
+.help-tip.is-open .help-tip-bubble {
+    display: block;
+    animation: help-tip-in 0.15s ease-out;
+}
+
+@keyframes help-tip-in {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* No cartão de login o título é centralizado e o respiro em volta é maior. */
+.auth-card .title-row {
+    justify-content: center;
+    margin: 14px 0 18px;
+}
+
 /* ------------------------------ Responsivo ------------------------------ */
 
 @media (max-width: 720px) {

@@ -35,6 +35,7 @@ return [
     'common.next'                      => 'Próxima',
     'common.save'                      => 'Salvar',
     'common.delete'                    => 'Excluir',
+    'common.help'                      => 'Ajuda',
     'footer.tagline'                   => 'galeria em PHP com armazenamento em JSON',
 
     /* ------------------------------ Login -------------------------------- */

@@ -119,8 +119,10 @@ render_header(t('nav.manage'), 'admin');
 
 <section class="panel">
     <div class="panel-head">
-        <h1><?= e(t('admin.categories_title')) ?></h1>
-        <p class="muted"><?= e(t('admin.categories_intro')) ?></p>
+        <div class="title-row">
+            <h1><?= e(t('admin.categories_title')) ?></h1>
+            <?= help_tip(t('admin.categories_intro')) ?>
+        </div>
     </div>
 
     <form method="post" action="admin.php" class="inline-form">
@@ -160,8 +162,10 @@ render_header(t('nav.manage'), 'admin');
 
 <section class="panel">
     <div class="panel-head">
-        <h1><?= e(t('admin.images_title', ['n' => count($images)])) ?></h1>
-        <p class="muted"><?= e(t('admin.images_intro')) ?></p>
+        <div class="title-row">
+            <h1><?= e(t('admin.images_title', ['n' => count($images)])) ?></h1>
+            <?= help_tip(t('admin.images_intro')) ?>
+        </div>
     </div>
 
     <?php if (!$images): ?>

@@ -21,8 +21,10 @@ render_header(t('nav.gallery'), 'gallery');
 ?>
 
 <div class="page-head panel-head">
-    <h1><?= e(t('gallery.heading')) ?></h1>
-    <p class="muted"><?= e(t('gallery.intro')) ?></p>
+    <div class="title-row">
+        <h1><?= e(t('gallery.heading')) ?></h1>
+        <?= help_tip(t('gallery.intro')) ?>
+    </div>
 </div>
 
 <section class="toolbar">
@@ -103,8 +105,10 @@ render_header(t('nav.gallery'), 'gallery');
 
 <section class="panel upload-panel" id="upload-panel">
     <div class="panel-head">
-        <h2><?= e(t('upload.heading')) ?></h2>
-        <p class="muted"><?= e(t('upload.intro', ['mb' => $uploadLimit])) ?></p>
+        <div class="title-row">
+            <h2><?= e(t('upload.heading')) ?></h2>
+            <?= help_tip(t('upload.intro', ['mb' => $uploadLimit])) ?>
+        </div>
     </div>
 
     <form id="upload-form" class="upload-form" method="post" action="upload.php" enctype="multipart/form-data"

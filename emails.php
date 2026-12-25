@@ -109,8 +109,10 @@ render_header(t('nav.access'), 'emails');
 
 <section class="panel">
     <div class="panel-head">
-        <h1><?= e(t('emails.title')) ?></h1>
-        <p class="muted"><?= e(t('emails.intro')) ?></p>
+        <div class="title-row">
+            <h1><?= e(t('emails.title')) ?></h1>
+            <?= help_tip(t('emails.intro')) ?>
+        </div>
     </div>
 
     <form method="post" action="emails.php" class="inline-form">

@@ -1097,6 +1097,99 @@
         }
     }
 
+    /* ------------------------------ Ajuda (?) --------------------------- */
+
+    /**
+     * Balões de ajuda dos títulos. O CSS já mostra o balão ao passar o mouse e
+     * ao focar o ícone pelo teclado; aqui o clique/toque fixa o balão (telas
+     * sem mouse) e o reposicionamento evita que ele saia da janela.
+     */
+    function initHelpTips() {
+        var tips = doc.querySelectorAll('.help-tip');
+        if (!tips.length) {
+            return;
+        }
+
+        function closeAll(except) {
+            Array.prototype.forEach.call(tips, function (tip) {
+                if (tip !== except) {
+                    tip.classList.remove('is-open');
+                }
+            });
+        }
+
+        /* Mantém o balão dentro da janela, voltando ao alinhamento do ícone. */
+        function place(tip) {
+            var bubble = tip.querySelector('.help-tip-bubble');
+            if (!bubble) {
+                return;
+            }
+
+            bubble.style.left = '';
+
+            var rect  = bubble.getBoundingClientRect();
+            if (!rect.width) {
+                /* Balão ainda fechado (display: none): nada a medir. */
+                return;
+            }
+
+            var icon  = tip.getBoundingClientRect();
+            var base  = rect.left - icon.left;
+            var gap   = 8;
+            var shift = 0;
+
+            if (rect.left < gap) {
+                shift = gap - rect.left;
+            } else if (rect.right > window.innerWidth - gap) {
+                shift = (window.innerWidth - gap) - rect.right;
+            }
+
+            if (shift) {
+                bubble.style.left = (base + shift) + 'px';
+            }
+        }
+
+        Array.prototype.forEach.call(tips, function (tip) {
+            var button = tip.querySelector('.help-tip-btn');
+            if (!button) {
+                return;
+            }
+
+            button.addEventListener('click', function (event) {
+                event.preventDefault();
+                var open = !tip.classList.contains('is-open');
+                closeAll(tip);
+                tip.classList.toggle('is-open', open);
+                if (open) {
+                    place(tip);
+                }
+            });
+
+            tip.addEventListener('mouseenter', function () {
+                place(tip);
+            });
+
+            button.addEventListener('focus', function () {
+                place(tip);
+            });
+        });
+
+        /* Fecha o balão fixado ao clicar fora ou ao pressionar Esc. */
+        doc.addEventListener('click', function (event) {
+            Array.prototype.forEach.call(tips, function (tip) {
+                if (tip.classList.contains('is-open') && !tip.contains(event.target)) {
+                    tip.classList.remove('is-open');
+                }
+            });
+        });
+
+        doc.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') {
+                closeAll(null);
+            }
+        });
+    }
+
     /* ------------------------------ Inicialização ----------------------- */
 
     function init() {
@@ -1104,6 +1197,7 @@
         initConfirmForms();
         initImageFallbacks();
         initNavMenus();
+        initHelpTips();
         initViewToggle();
         initLightbox();
         initCarousel();

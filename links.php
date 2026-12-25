@@ -139,8 +139,10 @@ render_header(t('links.title'), 'links');
 ?>
 
 <header class="panel-head links-head">
-    <h1><?= e(t('links.title')) ?></h1>
-    <p class="muted"><?= e(t('links.intro')) ?></p>
+    <div class="title-row">
+        <h1><?= e(t('links.title')) ?></h1>
+        <?= help_tip(t('links.intro')) ?>
+    </div>
 </header>
 
 <div class="toolbar links-toolbar">

@@ -43,8 +43,10 @@ $flashes    = take_flashes();
             <span><?= e(app_name()) ?></span>
         </div>
 
-        <h1><?= e(t('login.heading')) ?></h1>
-        <p class="muted"><?= e(t('login.intro')) ?></p>
+        <div class="title-row">
+            <h1><?= e(t('login.heading')) ?></h1>
+            <?= help_tip(t('login.intro')) ?>
+        </div>
 
         <?php if ($configured): ?>
             <a class="btn btn-primary auth-google"

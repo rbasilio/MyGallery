@@ -11,6 +11,26 @@ function e(?string $value): string
 }
 
 /**
+ * Ícone "?" para ficar ao lado de um título, com a explicação da funcionalidade
+ * em um balão flutuante (fora do fluxo da página).
+ *
+ * O balão aparece ao passar o mouse ou ao focar o ícone pelo teclado (CSS) e
+ * fica fixado por clique/toque (initHelpTips() em assets/js/app.js).
+ */
+function help_tip(string $text, string $label = ''): string
+{
+    static $counter = 0;
+    $counter++;
+
+    $id = 'help-tip-' . $counter;
+
+    return '<span class="help-tip">'
+        . '<button type="button" class="help-tip-btn" aria-label="' . e($label !== '' ? $label : t('common.help')) . '" aria-describedby="' . e($id) . '">?</button>'
+        . '<span class="help-tip-bubble" id="' . e($id) . '" role="tooltip">' . e($text) . '</span>'
+        . '</span>';
+}
+
+/**
  * Detecta se a requisição atual usa HTTPS (inclusive atrás de proxy reverso).
  */
 function request_is_https(): bool
