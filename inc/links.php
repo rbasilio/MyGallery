@@ -825,6 +825,67 @@ function link_brand_key(array $link): string
 }
 
 /**
+ * Segmentos do caminho de uma URL (sem as barras das pontas).
+ *
+ * @return array<int, string>
+ */
+function link_url_segments(string $url): array
+{
+    $path = trim((string) parse_url($url, PHP_URL_PATH), '/');
+
+    return $path === '' ? [] : explode('/', $path);
+}
+
+/**
+ * Tipo de conteúdo do link, usado no rótulo em maiúsculas exibido acima do
+ * cartão ("Vídeo no YouTube", "Post no Instagram" etc.). Devolve o sufixo da
+ * chave de tradução "links.kicker_<tipo>" (veja inc/lang/pt.php).
+ *
+ * @param array{provider?:string, host?:string, url?:string, video_id?:string} $link
+ */
+function link_kind_key(array $link): string
+{
+    $brand    = link_brand_key($link);
+    $url      = (string) ($link['url'] ?? '');
+    $segments = link_url_segments($url);
+    $first    = strtolower((string) ($segments[0] ?? ''));
+
+    if ($brand === 'youtube') {
+        $videoId = (string) ($link['video_id'] ?? '');
+        if ($videoId === '') {
+            $videoId = link_youtube_id($url);
+        }
+        if ($videoId !== '') {
+            return 'youtube_video';
+        }
+        if ($first === 'playlist') {
+            return 'youtube_playlist';
+        }
+        if ($first !== '' && ($first[0] === '@' || in_array($first, ['c', 'user', 'channel'], true))) {
+            return 'youtube_channel';
+        }
+
+        return 'youtube';
+    }
+
+    if ($brand === 'instagram') {
+        if (in_array($first, ['p', 'tv'], true)) {
+            return 'instagram_post';
+        }
+        if ($first === 'reel' || $first === 'reels') {
+            return 'instagram_reel';
+        }
+        if ($first === 'stories' || $first === 'story') {
+            return 'instagram_story';
+        }
+
+        return count($segments) === 1 ? 'instagram_profile' : 'instagram';
+    }
+
+    return 'site';
+}
+
+/**
  * SVG (24x24) do ícone de marca. As cores são fixas (marcas) e o conteúdo é
  * constante — pode ser impresso direto no HTML, sem escape.
  */
@@ -971,8 +1032,9 @@ function link_initial(string $text): string
 /**
  * Lista os links salvos (opcionalmente filtrados por categoria), do mais
  * recente para o mais antigo. Cada item traz "provider" (youtube|site),
- * "video_id", "author" (canal), "type" (video|site) e "brand" (chave do ícone
- * de marca, veja link_brand_svg()), além dos dados de exibição.
+ * "video_id", "author" (canal), "type" (video|site), "brand" (chave do ícone
+ * de marca, veja link_brand_svg()) e "kind" (tipo de conteúdo do rótulo do
+ * cartão, veja link_kind_key()), além dos dados de exibição.
  *
  * @return array<int, array<string, mixed>>
  */
@@ -1019,6 +1081,12 @@ function list_links(?int $categoryId = null): array
             'author'        => (string) ($link['author'] ?? ''),
             'type'          => $videoId !== '' ? 'video' : 'site',
             'brand'         => link_brand_key(['provider' => $provider, 'host' => $link['host'], 'url' => $link['url']]),
+            'kind'          => link_kind_key([
+                'provider' => $provider,
+                'host'     => $link['host'],
+                'url'      => $link['url'],
+                'video_id' => $videoId,
+            ]),
             'created_at'    => $link['created_at'],
             'categories'    => $categories,
         ];

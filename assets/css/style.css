@@ -1617,6 +1617,31 @@ select option {
     margin-top: 16px;
 }
 
+/* Rótulo em maiúsculas acima de cada cartão (Vídeo no YouTube, Post no Instagram...) */
+.link-item {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.link-kicker {
+    padding-left: 2px;
+    color: var(--muted);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    line-height: 1.2;
+    text-transform: uppercase;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.link-item .link-card {
+    flex: 1 1 auto;
+}
+
 .link-card {
     display: flex;
     flex-direction: column;
