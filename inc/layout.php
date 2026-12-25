@@ -37,6 +37,7 @@ function render_header(string $title, string $active = ''): void
     <nav class="nav" aria-label="<?= e(t('nav.aria_main')) ?>">
         <a class="nav-link<?= $active === 'gallery' ? ' is-active' : '' ?>" href="index.php"><?= e(t('nav.gallery')) ?></a>
         <a class="nav-link<?= $active === 'links' ? ' is-active' : '' ?>" href="links.php"><?= e(t('nav.links')) ?></a>
+        <a class="nav-link<?= $active === 'prompts' ? ' is-active' : '' ?>" href="prompts.php"><?= e(t('nav.prompts')) ?></a>
 
         <details class="nav-menu" id="nav-categories">
             <summary class="nav-link nav-summary">

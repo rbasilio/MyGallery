@@ -1843,6 +1843,165 @@ select option {
     margin: 0 0 0 auto;
 }
 
+/* ------------------------------ Prompts --------------------------------- */
+
+.prompts-head {
+    margin-bottom: 2px;
+}
+
+/* Compensa a topbar fixa ao chegar pela âncora "Novo prompt". */
+#prompts-add {
+    scroll-margin-top: 96px;
+}
+
+.prompts-toolbar {
+    margin-top: 18px;
+}
+
+.prompts-panel {
+    margin-top: 22px;
+}
+
+.prompts-panel .panel-head {
+    margin-bottom: 10px;
+}
+
+.prompt-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-top: 16px;
+}
+
+.prompt-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    transition: border-color 0.15s ease;
+}
+
+.prompt-card:hover {
+    border-color: var(--border-strong);
+}
+
+.prompt-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+}
+
+.prompt-title {
+    margin: 0;
+    flex: 1 1 220px;
+    min-width: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+/* Caixa de texto do prompt: somente leitura no cartão, editável no formulário */
+.prompt-text,
+.prompts-form textarea {
+    width: 100%;
+    background: var(--surface-2);
+    border: 1px solid var(--border-strong);
+    color: var(--text);
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    font: inherit;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    min-width: 0;
+    resize: vertical;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.prompt-text::placeholder,
+.prompts-form textarea::placeholder {
+    color: var(--muted);
+}
+
+.prompt-text:focus,
+.prompts-form textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: var(--focus);
+}
+
+.prompt-text {
+    cursor: text;
+    font-family: inherit;
+}
+
+.prompt-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.prompt-meta {
+    margin: 0;
+    flex: 1 1 auto;
+}
+
+.prompt-delete-form {
+    margin: 0 0 0 auto;
+}
+
+.prompts-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-top: 6px;
+}
+
+.prompt-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.prompt-field > span {
+    font-size: 0.82rem;
+    color: var(--muted);
+}
+
+.prompt-form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+/* Edição no cartão: abre pelo <details> "Editar" (funciona sem JavaScript) */
+.prompt-edit {
+    margin: -2px 0 0;
+}
+
+.prompt-edit > summary {
+    list-style: none;
+    width: fit-content;
+}
+
+.prompt-edit > summary::-webkit-details-marker {
+    display: none;
+}
+
+.prompt-edit-form {
+    margin-top: 10px;
+    padding: 14px;
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+}
+
 /* ------------------------------ Ajuda (?) ------------------------------- */
 
 /* Título da funcionalidade com o ícone "?" ao lado: a explicação fica em um
@@ -2013,6 +2172,11 @@ select option {
     }
 
     .links-actions .btn {
+        flex: 1 1 100%;
+    }
+
+    .prompt-form-actions .btn,
+    .prompt-actions .btn {
         flex: 1 1 100%;
     }
 

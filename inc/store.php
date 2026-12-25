@@ -19,7 +19,7 @@ declare(strict_types=1);
  * }
  *
  * 2. data/users/<sha1 do e-mail>.json — dados de cada conta autorizada.
- *    Categorias, imagens e links salvos são independentes por usuário:
+ *    Categorias, imagens, links salvos e prompts são independentes por usuário:
  *
  * {
  *     "version": 1,
@@ -27,9 +27,11 @@ declare(strict_types=1);
  *     "next_category_id": 3,
  *     "next_image_id": 4,
  *     "next_link_id": 2,
+ *     "next_prompt_id": 2,
  *     "categories": [ { "id": 1, "name": "Viagens", "created_at": "..." } ],
  *     "images":     [ { "id": 1, "filename": "...", "categories": [1, 2], ... } ],
- *     "links":      [ { "id": 1, "url": "https://...", "title": "...", "thumbnail": "...", "icon": "...", "provider": "youtube", "video_id": "dQw4w9WgXcQ", "author": "Canal", "categories": [1], ... } ]
+ *     "links":      [ { "id": 1, "url": "https://...", "title": "...", "thumbnail": "...", "icon": "...", "provider": "youtube", "video_id": "dQw4w9WgXcQ", "author": "Canal", "categories": [1], ... } ],
+ *     "prompts":    [ { "id": 1, "title": "...", "text": "...", "created_at": "...", "categories": [1] } ]
  * }
  *
  * Versões antigas guardavam tudo (inclusive categorias, imagens e links) no
@@ -209,17 +211,38 @@ function store_normalize_content(array $data): array
         ];
     }
 
+    // Prompts: textos prontos (prompts.php) guardados por usuário e
+    // classificados nas mesmas categorias das imagens e dos links.
+    $prompts = [];
+    foreach ((array) ($data['prompts'] ?? []) as $prompt) {
+        if (!is_array($prompt) || !isset($prompt['id'], $prompt['text'])) {
+            continue;
+        }
+        $ids = array_map('intval', (array) ($prompt['categories'] ?? []));
+
+        $prompts[] = [
+            'id'         => (int) $prompt['id'],
+            'title'      => (string) ($prompt['title'] ?? ''),
+            'text'       => (string) $prompt['text'],
+            'created_at' => (string) ($prompt['created_at'] ?? date('c')),
+            'categories' => array_values(array_unique(array_filter($ids, static fn (int $id): bool => $id > 0))),
+        ];
+    }
+
     $maxCategoryId = $categories !== [] ? max(array_column($categories, 'id')) : 0;
     $maxImageId    = $images !== [] ? max(array_column($images, 'id')) : 0;
     $maxLinkId     = $links !== [] ? max(array_column($links, 'id')) : 0;
+    $maxPromptId   = $prompts !== [] ? max(array_column($prompts, 'id')) : 0;
 
     return [
         'next_category_id' => max((int) ($data['next_category_id'] ?? 1), $maxCategoryId + 1),
         'next_image_id'    => max((int) ($data['next_image_id'] ?? 1), $maxImageId + 1),
         'next_link_id'     => max((int) ($data['next_link_id'] ?? 1), $maxLinkId + 1),
+        'next_prompt_id'   => max((int) ($data['next_prompt_id'] ?? 1), $maxPromptId + 1),
         'categories'       => $categories,
         'images'           => $images,
         'links'            => $links,
+        'prompts'          => $prompts,
     ];
 }
 
@@ -653,7 +676,8 @@ function store_migrate_legacy(): void
         return;
     }
 
-    $hasContent = $global['categories'] !== [] || $global['images'] !== [] || $global['links'] !== [];
+    $hasContent = $global['categories'] !== [] || $global['images'] !== []
+        || $global['links'] !== [] || $global['prompts'] !== [];
 
     if (!$hasContent) {
         store_global_update(static function (array &$data): void {
@@ -684,9 +708,11 @@ function store_migrate_legacy(): void
         $data['categories']       = [];
         $data['images']           = [];
         $data['links']            = [];
+        $data['prompts']          = [];
         $data['next_category_id'] = 1;
         $data['next_image_id']    = 1;
         $data['next_link_id']     = 1;
+        $data['next_prompt_id']   = 1;
         $data['legacy_migrated']  = true;
         $data['legacy_owner']     = $ownerEmail;
     });
@@ -768,6 +794,25 @@ function store_merge_legacy_content(array $data, array $legacy): array
             'video_id'   => (string) ($link['video_id'] ?? ''),
             'author'     => (string) ($link['author'] ?? ''),
             'created_at' => (string) $link['created_at'],
+            'categories' => array_values(array_unique($categoryIds)),
+        ];
+    }
+
+    // Prompts nunca existiram no arquivo compartilhado antigo, mas a mesclagem
+    // segue o mesmo remapeamento de categorias caso apareçam no futuro.
+    foreach ($legacy['prompts'] ?? [] as $prompt) {
+        $categoryIds = [];
+        foreach ((array) ($prompt['categories'] ?? []) as $oldId) {
+            if (isset($categoryMap[(int) $oldId])) {
+                $categoryIds[] = $categoryMap[(int) $oldId];
+            }
+        }
+
+        $data['prompts'][] = [
+            'id'         => (int) $data['next_prompt_id']++,
+            'title'      => (string) ($prompt['title'] ?? ''),
+            'text'       => (string) $prompt['text'],
+            'created_at' => (string) ($prompt['created_at'] ?? date('c')),
             'categories' => array_values(array_unique($categoryIds)),
         ];
     }

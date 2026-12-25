@@ -146,6 +146,7 @@ render_header(t('nav.manage'), 'admin');
                     <input type="text" name="name" value="<?= e($category['name']) ?>" maxlength="40" required autocomplete="off">
                     <span class="count"><?= e(t('admin.image_count', ['n' => $category['total']])) ?></span>
                     <span class="count"><?= e(t('admin.link_count', ['n' => $category['links'] ?? 0])) ?></span>
+                    <span class="count"><?= e(t('admin.prompt_count', ['n' => $category['prompts'] ?? 0])) ?></span>
                     <button class="btn btn-ghost btn-sm" type="submit"><?= e(t('admin.rename')) ?></button>
                 </form>
                 <form method="post" action="admin.php"

@@ -69,6 +69,15 @@ const MAX_LINK_YOUTUBE_HTML_BYTES = 1536 * 1024; // 1,5 MB de HTML
  */
 const LINK_TITLE_REFRESH_LIMIT = 2;
 
+/*
+ * Prompts (prompts.php): textos prontos guardados por usuário e classificados
+ * nas mesmas categorias da galeria. Cada prompt tem um título curto opcional e
+ * o texto completo, exibido em uma caixa de texto com botão "Copiar"; os
+ * limites abaixo evitam registros gigantes no arquivo JSON.
+ */
+const MAX_PROMPT_TITLE_CHARS = 80;
+const MAX_PROMPT_TEXT_CHARS  = 20000;
+
 /** Tipos MIME aceitos => extensão usada ao salvar. */
 const ALLOWED_MIME = [
     'image/jpeg' => 'jpg',

@@ -217,16 +217,17 @@ function sort_by_name(array &$rows): void
 }
 
 /**
- * Todas as categorias em ordem alfabética, com o total de imagens ("total") e
- * de links salvos ("links") de cada uma.
+ * Todas as categorias em ordem alfabética, com o total de imagens ("total"),
+ * de links salvos ("links") e de prompts ("prompts") de cada uma.
  *
- * @return array<int, array{id:int, name:string, total:int, links:int}>
+ * @return array<int, array{id:int, name:string, total:int, links:int, prompts:int}>
  */
 function all_categories(): array
 {
     $data         = store_read();
     $imageTotals  = [];
     $linkTotals   = [];
+    $promptTotals = [];
 
     foreach ($data['images'] as $image) {
         foreach ($image['categories'] as $categoryId) {
@@ -240,13 +241,20 @@ function all_categories(): array
         }
     }
 
+    foreach ($data['prompts'] ?? [] as $prompt) {
+        foreach ($prompt['categories'] as $categoryId) {
+            $promptTotals[$categoryId] = ($promptTotals[$categoryId] ?? 0) + 1;
+        }
+    }
+
     $categories = [];
     foreach ($data['categories'] as $category) {
         $categories[] = [
-            'id'    => $category['id'],
-            'name'  => $category['name'],
-            'total' => $imageTotals[$category['id']] ?? 0,
-            'links' => $linkTotals[$category['id']] ?? 0,
+            'id'      => $category['id'],
+            'name'    => $category['name'],
+            'total'   => $imageTotals[$category['id']] ?? 0,
+            'links'   => $linkTotals[$category['id']] ?? 0,
+            'prompts' => $promptTotals[$category['id']] ?? 0,
         ];
     }
 
@@ -358,8 +366,8 @@ function rename_category(int $id, string $name): bool
 }
 
 /**
- * Exclui uma categoria e remove seus vínculos das imagens e dos links salvos
- * (as imagens e os links ficam).
+ * Exclui uma categoria e remove seus vínculos das imagens, dos links salvos e
+ * dos prompts (as imagens, os links e os prompts ficam).
  */
 function delete_category(int $id): bool
 {
@@ -390,6 +398,14 @@ function delete_category(int $id): bool
             ));
         }
         unset($link);
+
+        foreach ($data['prompts'] as &$prompt) {
+            $prompt['categories'] = array_values(array_filter(
+                $prompt['categories'],
+                static fn (int $categoryId): bool => $categoryId !== $id
+            ));
+        }
+        unset($prompt);
 
         return true;
     });

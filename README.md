@@ -1,6 +1,6 @@
 # Minha Galeria
 
-Galeria de imagens em PHP com armazenamento em JSON: envio por arrastar e soltar, categorias, visualização em grade (lado a lado) ou carrossel, lightbox, painel de administração e uma coleção de links salvos (com título, miniatura e ícone do site de origem). Interface em tema azul escuro com detalhes em amarelo de Nápoles, disponível em português e inglês, sem dependências externas (nenhum framework, nenhum build step, nenhum banco de dados).
+Galeria de imagens em PHP com armazenamento em JSON: envio por arrastar e soltar, categorias, visualização em grade (lado a lado) ou carrossel, lightbox, painel de administração, uma coleção de links salvos (com título, miniatura e ícone do site de origem) e uma biblioteca de prompts (textos prontos em caixas de texto com botão de copiar). Interface em tema azul escuro com detalhes em amarelo de Nápoles, disponível em português e inglês, sem dependências externas (nenhum framework, nenhum build step, nenhum banco de dados).
 
 ## Requisitos
 
@@ -9,7 +9,7 @@ Galeria de imagens em PHP com armazenamento em JSON: envio por arrastar e soltar
 
 ## Dados
 
-Os dados são **separados por usuário**: cada conta autorizada tem a sua própria galeria (categorias, imagens e links salvos), e a lista de contas fica em um arquivo global.
+Os dados são **separados por usuário**: cada conta autorizada tem a sua própria galeria (categorias, imagens, links salvos e prompts), e a lista de contas fica em um arquivo global.
 
 `data/gallery.json` — dados globais (contas autorizadas):
 
@@ -23,9 +23,11 @@ Os dados são **separados por usuário**: cada conta autorizada tem a sua própr
     "next_category_id": 1,
     "next_image_id": 1,
     "next_link_id": 1,
+    "next_prompt_id": 1,
     "categories": [],
     "images": [],
-    "links": []
+    "links": [],
+    "prompts": []
 }
 ```
 
@@ -38,13 +40,15 @@ Os dados são **separados por usuário**: cada conta autorizada tem a sua própr
     "next_category_id": 2,
     "next_image_id": 2,
     "next_link_id": 2,
+    "next_prompt_id": 2,
     "categories": [{ "id": 1, "name": "Viagens", "created_at": "2026-12-22T11:20:31-03:00" }],
     "images": [{ "id": 1, "filename": "7ffae8....png", "original_name": "foto.png", "mime": "image/png", "size": 1234, "width": 4, "height": 4, "created_at": "...", "categories": [1] }],
-    "links": [{ "id": 1, "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "title": "Vídeo", "host": "youtube.com", "thumbnail": "3b7c....jpg", "icon": "", "provider": "youtube", "video_id": "dQw4w9WgXcQ", "author": "Canal", "created_at": "...", "categories": [1] }]
+    "links": [{ "id": 1, "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "title": "Vídeo", "host": "youtube.com", "thumbnail": "3b7c....jpg", "icon": "", "provider": "youtube", "video_id": "dQw4w9WgXcQ", "author": "Canal", "created_at": "...", "categories": [1] }],
+    "prompts": [{ "id": 1, "title": "Resumir artigo", "text": "Resuma o texto abaixo em até 5 tópicos...", "created_at": "...", "categories": [1] }]
 }
 ```
 
-- **Separação por usuário**: cada conta enxerga e altera apenas as suas próprias categorias, imagens e links salvos. As funções de dados (`store_read()`/`store_update()` em `inc/store.php`) operam sempre no arquivo do e-mail da sessão; a lista de contas usa o arquivo global (`store_global_read()`/`store_global_update()`). Os arquivos enviados continuam em `uploads/` (nomes aleatórios), compartilhados entre as contas; os registros (JSON) são de cada uma.
+- **Separação por usuário**: cada conta enxerga e altera apenas as suas próprias categorias, imagens, links salvos e prompts. As funções de dados (`store_read()`/`store_update()` em `inc/store.php`) operam sempre no arquivo do e-mail da sessão; a lista de contas usa o arquivo global (`store_global_read()`/`store_global_update()`). Os arquivos enviados continuam em `uploads/` (nomes aleatórios), compartilhados entre as contas; os registros (JSON) são de cada uma.
 - **Migração do arquivo compartilhado**: versões antigas guardavam tudo no `data/gallery.json`. Na primeira execução após a atualização, categorias, imagens e links salvos desse arquivo são copiados para o arquivo da conta mais antiga (menor ID em `authorized_emails`, com IDs remapeados se preciso) e o arquivo global é limpo, ficando `"legacy_migrated": true` e `"legacy_owner"` com o e-mail dono. Se ainda não houver conta autorizada, o conteúdo é preservado e a migração é tentada de novo na execução seguinte.
 - As leituras usam bloqueio compartilhado (`flock`) e as gravações usam bloqueio exclusivo com reescrita do arquivo, então duas requisições simultâneas não corrompem os dados.
 - Em Apache, o arquivo `data/.htaccess` (criado automaticamente) bloqueia o download direto dos JSONs (inclusive de `data/users/`) pelo navegador. Ele só é lido quando o `AllowOverride` da pasta permite `.htaccess`: se o servidor usa `AllowOverride None` no `/var/www/` (padrão Debian/Ubuntu), bloqueie pela configuração do Apache — por exemplo em `/etc/apache2/conf-available/mygallery-data.conf`, habilitado com `a2enconf mygallery-data` e `systemctl reload apache2`:
@@ -57,8 +61,9 @@ Os dados são **separados por usuário**: cada conta autorizada tem a sua própr
 
   Em Nginx ou no servidor embutido do PHP, bloqueie `/data/` na configuração do servidor.
 - Para fazer backup basta copiar `data/gallery.json`, a pasta `data/users/` e `uploads/`. Apagar os arquivos de `data/users/` zera a galeria daquelas contas; apagar `data/gallery.json` recria a lista de acessos inicial (`BOOTSTRAP_AUTHORIZED_EMAILS`).
-- Categorias ficam embutidas em cada imagem e em cada link como lista de IDs, então excluir uma categoria apenas remove esses IDs (as imagens e os links continuam salvos). Imagens e links usam a mesma lista de categorias da conta conectada.
+- Categorias ficam embutidas em cada imagem, link e prompt como lista de IDs, então excluir uma categoria apenas remove esses IDs (as imagens, os links e os prompts continuam salvos). Imagens, links e prompts usam a mesma lista de categorias da conta conectada.
 - Em `links`, `thumbnail` e `icon` guardam apenas o nome dos arquivos baixados para `uploads/links/` (a URL pública é montada com `LINK_ASSET_URL`); apagar o link remove esses arquivos. `provider` (`youtube` ou `site`), `video_id` e `author` (canal) são opcionais: links antigos ficam com os três vazios e são classificados pela URL ao serem lidos (`list_links()` em `inc/links.php`).
+- Em `prompts`, `title` é opcional (vazio = o cartão mostra o início do texto, por `prompt_excerpt()` em `inc/prompts.php`) e `text` guarda o texto completo, limitado a `MAX_PROMPT_TEXT_CHARS` caracteres.
 - `authorized_emails` guarda as contas Google que podem entrar. Em arquivos antigos (sem essa chave) a lista é semeada com `BOOTSTRAP_AUTHORIZED_EMAILS` (`inc/config.php`) na primeira leitura; depois disso ela é gerenciada pela tela **Acessos** (`emails.php`). Uma lista vazia é respeitada (ninguém entra). Remover uma conta só tira o acesso: o arquivo `data/users/<sha1>.json` dela continua em `data/users/` (voltar a autorizar o mesmo e-mail recupera a galeria).
 - **Migração da versão SQLite**: se você tem um `data/gallery.sqlite` antigo, rode `php tools/migrate-sqlite-to-json.php [--email=conta@exemplo.com]` (requer `pdo_sqlite` só nessa hora). O script importa categorias e imagens para a conta informada em `--email=` ou, sem ele, para a conta mais antiga cadastrada, preserva `uploads/`, é idempotente e renomeia o arquivo antigo para `gallery.sqlite.migrated`.
 
@@ -139,19 +144,20 @@ na tela **Acessos** (`emails.php`): incluir, alterar e excluir e-mails (não é 
 excluir o e-mail da própria conta). Se a conta logada for removida da lista, a sessão é encerrada
 no próximo acesso.
 
-Cada conta autorizada tem a sua própria galeria (categorias, imagens e links salvos separados em
-`data/users/`). A galeria que existia antes da separação por usuário fica com a conta mais antiga
-(menor ID em `authorized_emails`).
+Cada conta autorizada tem a sua própria galeria (categorias, imagens, links salvos e prompts
+separados em `data/users/`). A galeria que existia antes da separação por usuário fica com a conta
+mais antiga (menor ID em `authorized_emails`).
 
 ## Funcionalidades
 
 - **Envio (`index.php` + `upload.php`, painel no fim da página principal)**: arrastar e soltar em qualquer ponto da página ou clicar na área de envio; fila com miniaturas e remoção individual; barra de progresso via XHR; limite configurável de 10 MB por arquivo e 30 arquivos por lote; aceita JPG, PNG, GIF, WEBP e AVIF (validação por MIME real no servidor).
-- **Ajuda contextual ("?")**: cada título de funcionalidade (Galeria, Envio, Links salvos, Acessos, Gerenciar e Login) tem um ícone "?" ao lado; a explicação que antes aparecia em texto abaixo do título fica em um balão flutuante, mostrado ao passar o mouse ou ao focar o ícone pelo teclado. O clique/toque fixa o balão (útil em telas sem mouse) e ele fecha ao clicar fora ou pressionar Esc; `initHelpTips()` também reposiciona o balão para não sair da janela em telas estreitas. O ícone e o balão são gerados por `help_tip()` (`inc/helpers.php`), com o rótulo acessível `common.help` ("Ajuda"/"Help") e o texto vindo das mesmas chaves `.intro` de antes.
-- **Menu (topbar)**: "Galeria", "Links", menu suspenso "Categorias" com todas as categorias e a contagem de imagens de cada uma (a categoria filtrada fica destacada; há também a opção "Todas"), "Gerenciar", "Acessos" e o seletor de idioma **PT / EN**; no canto direito, o e-mail da conta conectada e o botão "Sair". O menu suspenso funciona sem JavaScript (`<details>`) e fecha ao clicar fora, ao pressionar Esc ou ao abrir outro menu.
-- **Links salvos (`links.php`)**: cole uma URL (o `https://` é opcional) e o servidor busca os dados do destino: para vídeos do YouTube (`watch?v=`, `youtu.be/`, `/shorts/`, `/embed/`, `/live/`, subdomínios `m.` e `music.`) usa o oEmbed público (título, canal e miniatura oficial, com a miniatura padrão do `i.ytimg.com` como reserva) e guarda a URL canônica `watch?v=ID` (o mesmo vídeo por endereços diferentes conta como duplicata); para os demais sites lê a página de origem — título (`og:title`, `twitter:title` ou `<title>`), miniatura (`og:image`, `twitter:image`) e ícone (`apple-touch-icon`/`icon` declarados, `/apple-touch-icon.png`, `/favicon.ico`, DuckDuckGo e, por último, o serviço de favicons do Google) — baixando as imagens para `uploads/links/`. Acima do cartão, um rótulo pequeno em maiúsculas indica o tipo de conteúdo (`link_kind_key()`: Vídeo no YouTube, Canal no YouTube, Playlist no YouTube, Post/Reel/Story/Perfil no Instagram ou Site). O cartão mostra miniatura, ícone, host (ou canal, nos vídeos), título, data e categorias; links diretos para imagens usam a própria imagem como miniatura; vídeos do YouTube ganham um selo de reprodução sobre a miniatura. Os ícones do YouTube e do Instagram são SVGs de marca embutidos (`link_brand_svg()`), garantindo ícone nítido mesmo sem favicon; os demais sites usam o favicon baixado e, na falta dele, a inicial do host. Quando o site bloqueia robôs ou exige login, o link é salvo mesmo assim com o host no lugar do título e sem miniaturas (aviso em flash). A lista aparece no topo da página, antes do painel "Adicionar novo link" (alcançado pelo botão "Novo link" na barra de filtros, que rola até o fim da página), com filtro por categoria e cartões compactos (grade de até cinco colunas na largura máxima do layout); quando há vídeos do YouTube e links de sites na mesma lista, ela é separada nas seções "Vídeos do YouTube" e "Sites e páginas" (com contagem), e com um só tipo fica em uma grade única. Há troca de categoria por cartão (ícone de lápis), exclusão por cartão (ícone de X vermelho, com confirmação e removendo também os arquivos locais) e criação rápida de categoria por AJAX. Por segurança (SSRF), apenas `http`/`https` são aceitos e endereços da rede local (localhost, faixas privadas/reservadas e redirecionamentos para elas) são bloqueados; o HTML é lido até `MAX_LINK_HTML_BYTES` e cada imagem baixada até `MAX_LINK_ASSET_BYTES`, sempre validando o tipo real (SVG é rejeitado).
+- **Ajuda contextual ("?")**: cada título de funcionalidade (Galeria, Envio, Links salvos, Prompts, Acessos, Gerenciar e Login) tem um ícone "?" ao lado; a explicação que antes aparecia em texto abaixo do título fica em um balão flutuante, mostrado ao passar o mouse ou ao focar o ícone pelo teclado. O clique/toque fixa o balão (útil em telas sem mouse) e ele fecha ao clicar fora ou pressionar Esc; `initHelpTips()` também reposiciona o balão para não sair da janela em telas estreitas. O ícone e o balão são gerados por `help_tip()` (`inc/helpers.php`), com o rótulo acessível `common.help` ("Ajuda"/"Help") e o texto vindo das mesmas chaves `.intro` de antes.
+- **Menu (topbar)**: "Galeria", "Links", "Prompts", menu suspenso "Categorias" com todas as categorias e a contagem de imagens de cada uma (a categoria filtrada fica destacada; há também a opção "Todas"), "Gerenciar", "Acessos" e o seletor de idioma **PT / EN**; no canto direito, o e-mail da conta conectada e o botão "Sair". O menu suspenso funciona sem JavaScript (`<details>`) e fecha ao clicar fora, ao pressionar Esc ou ao abrir outro menu.
+- **Links salvos (`links.php`)**: cole uma URL (o `https://` é opcional) e o servidor busca os dados do destino: para vídeos do YouTube (`watch?v=`, `youtu.be/`, `/shorts/`, `/embed/`, `/live/`, subdomínios `m.` e `music.`) usa o oEmbed público (título, canal e miniatura oficial, com a miniatura padrão do `i.ytimg.com` como reserva) e guarda a URL canônica `watch?v=ID` (o mesmo vídeo por endereços diferentes conta como duplicata); para os demais sites — inclusive canais e playlists do YouTube, cujas páginas só entregam as meta tags com o cookie de consentimento (`LINK_YOUTUBE_COOKIE`) e depois de quase 900 KB de HTML (`MAX_LINK_YOUTUBE_HTML_BYTES`) — lê a página de origem: título, descrição, miniatura (`og:image`, `twitter:image`) e ícone (`apple-touch-icon`/`icon` declarados, `/apple-touch-icon.png`, `/favicon.ico`, DuckDuckGo e, por último, o serviço de favicons do Google), baixando as imagens para `uploads/links/`. O título é escolhido por `link_title_from_meta()`: vale o primeiro com conteúdo entre `og:title`, `twitter:title`, `<title>` e `og:site_name` e, quando nenhum serve (vazio ou só o nome do serviço/host — `link_title_is_generic()`), um trecho da descrição (`og:description`, `twitter:description`, `description`), com até 300 caracteres cortados em fim de palavra e `…` (`link_excerpt_text()`). No Instagram, `link_instagram_title()` fica com a legenda do post publicada nas meta tags (`Nome no Instagram: "legenda"`) e, quando o post não tem texto, com o perfil e o @usuario (`Nome (@usuario) • Reel do Instagram`). Acima do cartão, um rótulo pequeno em maiúsculas indica o tipo de conteúdo (`link_kind_key()`: Vídeo no YouTube, Canal no YouTube, Playlist no YouTube, Post/Reel/Story/Perfil no Instagram ou Site). O cartão mostra miniatura, ícone, host (ou canal, nos vídeos), título, data e categorias; links diretos para imagens usam a própria imagem como miniatura; vídeos do YouTube ganham um selo de reprodução sobre a miniatura. Os ícones do YouTube e do Instagram são SVGs de marca embutidos (`link_brand_svg()`), garantindo ícone nítido mesmo sem favicon; os demais sites usam o favicon baixado e, na falta dele, a inicial do host. Quando o site bloqueia robôs ou exige login, o link é salvo mesmo assim com o host no lugar do título e sem miniaturas (aviso em flash). Títulos do Instagram gravados por versões anteriores (`Nome no Instagram: "legenda"`, `Nome no Instagram`) aparecem já limpos na hora de exibir, por `link_display_title()`. Links antigos que ficaram só com o nome do serviço no título (ex.: `Instagram`) são relidos uma única vez ao abrir a lista: `link_refresh_generic_titles()` busca de novo a página de origem, grava o título encontrado (e o canal, a miniatura e o ícone que faltavam) e marca o link em `title_checked`, para não repetir a requisição — no máximo `LINK_TITLE_REFRESH_LIMIT` links por carregamento. A lista aparece no topo da página, antes do painel "Adicionar novo link" (alcançado pelo botão "Novo link" na barra de filtros, que rola até o fim da página), com filtro por categoria e cartões compactos (grade de até cinco colunas na largura máxima do layout); quando há vídeos do YouTube e links de sites na mesma lista, ela é separada nas seções "Vídeos do YouTube" e "Sites e páginas" (com contagem), e com um só tipo fica em uma grade única. Há troca de categoria por cartão (ícone de lápis), exclusão por cartão (ícone de X vermelho, com confirmação e removendo também os arquivos locais) e criação rápida de categoria por AJAX. Por segurança (SSRF), apenas `http`/`https` são aceitos e endereços da rede local (localhost, faixas privadas/reservadas e redirecionamentos para elas) são bloqueados; o HTML é lido até `MAX_LINK_HTML_BYTES` e cada imagem baixada até `MAX_LINK_ASSET_BYTES`, sempre validando o tipo real (SVG é rejeitado).
+- **Prompts (`prompts.php`)**: biblioteca de textos prontos separada por usuário e por categoria (as mesmas categorias da galeria). Cada prompt aparece em um cartão com o texto em uma caixa de texto somente leitura (`<textarea readonly>`) e o botão **Copiar** (`initPromptCopy()` em `assets/js/app.js`, que usa `navigator.clipboard` e cai no comando `copy` do navegador quando a API não está disponível); o cartão mostra o título (opcional — sem título, exibe o início do texto), as categorias, a data e a contagem de caracteres. O formulário "Novo prompt" aceita título, texto (até `MAX_PROMPT_TEXT_CHARS` caracteres) e categorias, com criação rápida de categoria por AJAX (`upload.php`, `initPromptForm()`); cada cartão tem "Editar" (abre um `<details>` com título, texto e categorias) e excluir com confirmação — tudo com POST + PRG e token CSRF. O filtro por categoria usa `?category=ID` e os chips mostram a contagem de prompts de cada categoria.
 - **Login (`login.php`)**: página de entrada com o botão "Entrar com Google" (OAuth 2.0 em `auth-google.php`), mensagens de erro em flash e, quando as credenciais não estão configuradas, as instruções e a URL de redirecionamento a cadastrar no Google Cloud.
-- **Acessos (`emails.php`)**: CRUD dos e-mails autorizados (incluir, alterar, excluir), com POST + PRG, token CSRF e confirmação (`data-confirm`); o e-mail da própria conta não pode ser alterado nem removido. Cada conta autorizada tem a sua própria galeria: categorias, imagens e links salvos são separados por usuário (arquivo próprio em `data/users/`).
-- **Categorias**: seleção múltipla no lote, criação rápida durante o envio e nos links (AJAX) e gerenciamento completo em `admin.php` (criar, renomear, excluir — excluir categoria mantém as imagens e os links). A mesma lista de categorias da conta conectada é usada por imagens e links; a tela "Gerenciar" mostra a contagem de imagens e de links em cada categoria.
+- **Acessos (`emails.php`)**: CRUD dos e-mails autorizados (incluir, alterar, excluir), com POST + PRG, token CSRF e confirmação (`data-confirm`); o e-mail da própria conta não pode ser alterado nem removido. Cada conta autorizada tem a sua própria galeria: categorias, imagens, links salvos e prompts são separados por usuário (arquivo próprio em `data/users/`).
+- **Categorias**: seleção múltipla no lote, criação rápida durante o envio, nos links e nos prompts (AJAX) e gerenciamento completo em `admin.php` (criar, renomear, excluir — excluir categoria mantém as imagens, os links e os prompts). A mesma lista de categorias da conta conectada é usada por imagens, links e prompts; a tela "Gerenciar" mostra a contagem de imagens, de links e de prompts em cada categoria.
 - **Galeria**: aparece no topo da página principal, antes do painel de envio; filtros por categoria, alternância entre grade e carrossel (preferência salva em `localStorage` na chave `gallery.view`) e o botão **"Enviar imagens"**, que fica na própria barra da galeria e leva ao painel de envio (`#upload-panel`); carrossel com autoplay, pontos de navegação e teclado (← →), lightbox com legenda (nome, dimensões, tamanho e categorias) e troca de categoria da imagem exibida (select + "Trocar categoria", que volta para a mesma página/filtro).
 - **Administração (`admin.php`)**: atribuir categorias por imagem, abrir o original, excluir imagem (remove o arquivo e o registro) — todas as ações usam POST + PRG, token CSRF e confirmação (`data-confirm`).
 - **Segurança**: escape de saída com `e()`, CSRF em todas as ações, nomes de arquivo gerados aleatoriamente, validação de MIME e de tipo real de imagem; login obrigatório em todas as páginas, cookie de sessão `HttpOnly`/`SameSite=Lax` (e `Secure` sob HTTPS), `state` no fluxo OAuth, `session_regenerate_id()` ao entrar e ao sair e validação do parâmetro `next` (só aceita destinos locais).
@@ -162,6 +168,7 @@ Cada conta autorizada tem a sua própria galeria (categorias, imagens e links sa
 admin.php              painel de administração (categorias e imagens)
 index.php              galeria + formulário de envio
 links.php              links salvos (colar URL, miniatura/ícone, categorias)
+prompts.php            prompts (textos prontos em caixas de texto, por categoria)
 upload.php             endpoints JSON (upload e criação rápida de categoria)
 login.php              página de entrada ("Entrar com Google")
 auth-google.php        fluxo OAuth 2.0 do Google (início e retorno)
@@ -175,6 +182,7 @@ inc/lang/en.php        textos da interface em inglês
 inc/store.php          persistência em JSON (leitura/gravação com flock e IDs)
 inc/helpers.php        funções de escape, sessão, CSRF, flash e acesso a dados
 inc/links.php          links salvos (busca de título/miniatura/ícone, download e persistência)
+inc/prompts.php        prompts (normalização do texto/título e persistência)
 inc/access.php         contas autorizadas (listar, validar, criar, alterar, excluir)
 inc/auth.php           autenticação Google (OAuth 2.0), sessão e require_login()
 inc/bootstrap.php      inicialização comum (config, store, helpers, acesso, auth, sessão)
@@ -182,9 +190,9 @@ inc/layout.php         cabeçalho/rodapé comuns (inclui o bloco da conta conect
 inc/google-oauth.local.example.php  modelo das credenciais do Google
 inc/google-oauth.local.php          credenciais reais (ignorado pelo Git)
 assets/css/style.css   estilos (tema azul escuro com detalhes em amarelo de Nápoles)
-assets/js/app.js       fila de envio, drag & drop, filtros, carrossel, lightbox
+assets/js/app.js       fila de envio, drag & drop, filtros, carrossel, lightbox, copiar prompts
 data/gallery.json      dados globais (e-mails autorizados) — criado automaticamente
-data/users/            dados de cada conta (<sha1 do e-mail>.json): categorias, imagens e links salvos
+data/users/            dados de cada conta (<sha1 do e-mail>.json): categorias, imagens, links salvos e prompts
 data/.htaccess         bloqueia o acesso direto aos dados em Apache (vale para data/users/ também)
 uploads/               imagens enviadas (criado automaticamente)
 uploads/links/         miniaturas e ícones dos links salvos (criado automaticamente)
@@ -210,6 +218,8 @@ Todos os ajustes ficam em `inc/config.php`:
 | `LINK_YOUTUBE_COOKIE`  | `CONSENT=YES+…`                 | Cookie de consentimento enviado ao YouTube   |
 | `LINK_TITLE_REFRESH_LIMIT` | `2`                         | Links antigos com título genérico relidos por carregamento |
 | `LINK_ASSET_DIR` / `LINK_ASSET_URL` | `uploads/links/`   | Pasta e URL das imagens dos links salvos     |
+| `MAX_PROMPT_TITLE_CHARS` | `80`                          | Limite do título de um prompt (opcional)     |
+| `MAX_PROMPT_TEXT_CHARS` | `20000`                         | Limite do texto de um prompt                 |
 | `TIMEZONE`             | `America/Sao_Paulo`             | Fuso usado nas datas exibidas                |
 | `APP_LANGS`            | `pt`, `en`                      | Idiomas da interface e rótulo do seletor     |
 | `DEFAULT_LANG`         | `pt`                            | Idioma de reserva (sem escolha/`Accept-Language`) |

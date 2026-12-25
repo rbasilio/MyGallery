@@ -1097,6 +1097,162 @@
         }
     }
 
+    /* ------------------------------ Prompts ----------------------------- */
+
+    /**
+     * Botões "Copiar" dos cartões de prompt: copia o texto da caixa de texto
+     * com a API de clipboard e, quando ela não está disponível (ou é negada),
+     * com o comando "copy" do navegador.
+     */
+    function initPromptCopy() {
+        var buttons = doc.querySelectorAll('[data-copy-prompt]');
+        if (!buttons.length) {
+            return;
+        }
+
+        function fallback(textarea) {
+            try {
+                textarea.focus();
+                textarea.select();
+                if (typeof textarea.setSelectionRange === 'function') {
+                    textarea.setSelectionRange(0, textarea.value.length);
+                }
+                return doc.execCommand('copy');
+            } catch (e) {
+                return false;
+            }
+        }
+
+        Array.prototype.forEach.call(buttons, function (button) {
+            button.addEventListener('click', function () {
+                var textarea = doc.getElementById(button.getAttribute('data-copy-prompt') || '');
+                if (!textarea) {
+                    return;
+                }
+
+                function copied() {
+                    showToast(t('prompt_copied'), 'success', 3000);
+                }
+
+                function failed() {
+                    if (fallback(textarea)) {
+                        copied();
+                        return;
+                    }
+                    showToast(t('prompt_copy_failed'), 'error', 6000);
+                }
+
+                if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                    navigator.clipboard.writeText(textarea.value || '').then(copied, failed);
+                } else {
+                    failed();
+                }
+            });
+        });
+    }
+
+    /**
+     * Formulário de novo prompt: criação rápida de categoria por AJAX, usando o
+     * mesmo endpoint JSON do painel de envio (upload.php) e a mesma marcação
+     * das categorias do lote (chips com name="categories[]").
+     */
+    function initPromptForm() {
+        var form = doc.getElementById('prompts-form');
+        if (!form) {
+            return;
+        }
+
+        var newCategoryInput  = doc.getElementById('prompts-new-category');
+        var createCategoryBtn = doc.getElementById('prompts-create-category');
+        var categoriesEl      = doc.getElementById('prompts-categories');
+        var note              = doc.getElementById('prompts-no-categories');
+        var csrfInput         = form.querySelector('input[name="csrf"]');
+
+        function ensureCategoryChip(category, checked) {
+            if (!categoriesEl || !category) {
+                return;
+            }
+            var existing = categoriesEl.querySelector('input[name="categories[]"][value="' + String(category.id) + '"]');
+            if (existing) {
+                if (checked !== false) {
+                    existing.checked = true;
+                }
+                return;
+            }
+
+            var label = doc.createElement('label');
+            label.className = 'chip chip-toggle';
+
+            var input = doc.createElement('input');
+            input.type = 'checkbox';
+            input.name = 'categories[]';
+            input.value = String(category.id);
+            input.checked = checked !== false;
+
+            var text = doc.createElement('span');
+            text.textContent = category.name;
+
+            label.appendChild(input);
+            label.appendChild(text);
+
+            if (note) {
+                categoriesEl.insertBefore(label, note);
+                note.hidden = true;
+            } else {
+                categoriesEl.appendChild(label);
+            }
+        }
+
+        function createCategory() {
+            if (!newCategoryInput || !createCategoryBtn) {
+                return;
+            }
+            var name = newCategoryInput.value.trim();
+            if (!name) {
+                newCategoryInput.focus();
+                return;
+            }
+
+            createCategoryBtn.disabled = true;
+
+            var body = new FormData();
+            body.append('csrf', csrfInput ? csrfInput.value : '');
+            body.append('action', 'create_category');
+            body.append('name', name);
+
+            fetch('upload.php', { method: 'POST', body: body })
+                .then(function (response) {
+                    return response.json();
+                })
+                .then(function (data) {
+                    if (!data || !data.ok) {
+                        throw new Error((data && data.error) || t('category_create_failed'));
+                    }
+                    ensureCategoryChip(data.category, true);
+                    newCategoryInput.value = '';
+                    showToast(t('category_ready', { name: data.category.name }), 'success', 4000);
+                })
+                .catch(function (error) {
+                    showToast(error && error.message ? error.message : t('category_create_error'), 'error', 6000);
+                })
+                .then(function () {
+                    createCategoryBtn.disabled = false;
+                });
+        }
+
+        if (createCategoryBtn) {
+            createCategoryBtn.addEventListener('click', createCategory);
+        }
+        if (newCategoryInput) {
+            newCategoryInput.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    createCategory();
+                }
+            });
+        }
+    }
+
     /* ------------------------------ Ajuda (?) --------------------------- */
 
     /**
@@ -1203,6 +1359,8 @@
         initCarousel();
         initUpload();
         initLinkForm();
+        initPromptCopy();
+        initPromptForm();
     }
 
     if (doc.readyState === 'loading') {
