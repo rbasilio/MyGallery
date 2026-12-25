@@ -20,7 +20,7 @@ $flashes    = take_flashes();
     <meta name="theme-color" content="#071524">
     <meta name="robots" content="noindex, nofollow">
     <title><?= e(t('login.title')) ?> · <?= e(app_name()) ?></title>
-    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="<?= e(asset_url('assets/css/style.css')) ?>">
 </head>
 <body class="auth-body">
 <main class="auth-page">
@@ -75,6 +75,6 @@ $flashes    = take_flashes();
     </section>
 </main>
 <?= i18n_script_tag() ?>
-<script src="assets/js/app.js"></script>
+<script src="<?= e(asset_url('assets/js/app.js')) ?>"></script>
 </body>
 </html>

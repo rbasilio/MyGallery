@@ -21,7 +21,7 @@ function render_header(string $title, string $active = ''): void
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#071524">
     <title><?= e($title) ?> · <?= e(app_name()) ?></title>
-    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="<?= e(asset_url('assets/css/style.css')) ?>">
     <script>
         try {
             document.documentElement.dataset.view = localStorage.getItem('gallery.view') || 'grid';
@@ -106,7 +106,7 @@ function render_footer(): void
     <p><?= e(app_name()) ?> · <?= e(t('footer.tagline')) ?></p>
 </footer>
 <?= i18n_script_tag() ?>
-<script src="assets/js/app.js"></script>
+<script src="<?= e(asset_url('assets/js/app.js')) ?>"></script>
 </body>
 </html>
     <?php

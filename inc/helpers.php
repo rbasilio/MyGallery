@@ -11,6 +11,19 @@ function e(?string $value): string
 }
 
 /**
+ * URL de um arquivo estático (CSS, JS) com a data de modificação na query
+ * string: assim o navegador baixa a cópia nova a cada alteração em vez de
+ * reaproveitar o cache antigo (o servidor não envia Cache-Control).
+ */
+function asset_url(string $relative): string
+{
+    $relative = ltrim($relative, '/');
+    $version  = @filemtime(dirname(__DIR__) . '/' . $relative);
+
+    return $version ? $relative . '?v=' . $version : $relative;
+}
+
+/**
  * Ícone "?" para ficar ao lado de um título, com a explicação da funcionalidade
  * em um balão flutuante (fora do fluxo da página).
  *

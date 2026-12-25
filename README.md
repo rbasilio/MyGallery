@@ -179,6 +179,10 @@ uploads/               imagens enviadas (criado automaticamente)
 uploads/links/         miniaturas e ícones dos links salvos (criado automaticamente)
 ```
 
+O `<link>` de `assets/css/style.css` e o `<script>` de `assets/js/app.js` usam
+`asset_url()` (`inc/helpers.php`), que acrescenta `?v=<data de modificação do arquivo>` na URL.
+Assim o navegador baixa a versão nova a cada alteração, sem precisar limpar o cache à mão.
+
 ## Configuração
 
 Todos os ajustes ficam em `inc/config.php`:
