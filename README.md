@@ -120,6 +120,17 @@ um token em `oauth2.googleapis.com/token`, o perfil é lido em
 `authorized_emails`. Só então a sessão é autenticada (`session_regenerate_id(true)`). Quem sai
 usa o botão **Sair** da topbar (`logout.php`, POST + CSRF).
 
+**Sessão lembrada por 5 acessos**: depois do login pelo Google, a conta continua valendo nos
+próximos `LOGIN_REMEMBER_ACCESSES` acessos (5, em `inc/config.php`) sem passar pelo Google de novo.
+O cookie `gallery_remember` guarda o e-mail e quantos acessos ainda restam, assinado com
+HMAC-SHA256 pela chave de `data/.remember.key` (criada na primeira utilização, na pasta `data/`
+bloqueada pelo `.htaccess`). Cada sessão nova do navegador (fechar e reabrir, por exemplo) consome
+um acesso; navegar entre páginas da mesma sessão não gasta nada. Quando os acessos terminam, o
+cookie expira (`LOGIN_REMEMBER_DAYS`, 30 dias), é adulterado ou a conta sai da lista
+`authorized_emails`, o cookie é descartado e o login com Google volta a ser exigido — o botão
+**Sair** também descarta os acessos lembrados (`auth_remember_restore()` em `inc/auth.php`,
+chamada em `inc/bootstrap.php`).
+
 ### Primeiro acesso
 
 `inc/config.php` define `BOOTSTRAP_AUTHORIZED_EMAILS = ['jricardo.basilio@gmail.com']` — é a única

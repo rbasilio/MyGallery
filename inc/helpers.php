@@ -58,6 +58,18 @@ function request_is_https(): bool
     return ((int) ($_SERVER['SERVER_PORT'] ?? 0)) === 443;
 }
 
+/**
+ * Pasta do aplicativo na URL (ex.: "/myGallery/"), usada como caminho dos
+ * cookies próprios para valerem em todas as páginas do diretório.
+ */
+function app_cookie_path(): string
+{
+    $dir = str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '/')));
+    $dir = rtrim($dir, '/');
+
+    return $dir === '' ? '/' : $dir . '/';
+}
+
 function start_session(): void
 {
     if (session_status() === PHP_SESSION_ACTIVE) {

@@ -12,5 +12,9 @@ date_default_timezone_set(TIMEZONE);
 ensure_storage();
 start_session();
 
+/* Sessão lembrada: reconhece a conta do cookie de acessos quando o navegador
+   abre uma sessão nova (ver auth_remember_restore() em inc/auth.php). */
+auth_remember_restore();
+
 /* "?lang=pt|en" troca o idioma da interface e redireciona para a mesma URL. */
 lang_handle_switch();

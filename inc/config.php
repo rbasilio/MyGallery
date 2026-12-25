@@ -66,6 +66,15 @@ const LINK_ASSET_URL = UPLOAD_URL . LINK_ASSET_DIRNAME . '/';
 const LOGIN_PAGE = 'login.php';
 
 /**
+ * Sessão lembrada entre acessos: depois de entrar pelo Google, a conta fica
+ * válida nos próximos LOGIN_REMEMBER_ACCESSES acessos (cada nova sessão do
+ * navegador conta um acesso) sem precisar repetir o login. O cookie que
+ * guarda essa lembrança expira em LOGIN_REMEMBER_DAYS dias.
+ */
+const LOGIN_REMEMBER_ACCESSES = 5;
+const LOGIN_REMEMBER_DAYS     = 30;
+
+/**
  * Contas autorizadas criadas automaticamente quando o arquivo de dados ainda
  * não possui a lista de e-mails (primeira execução ou gallery.json removido).
  * Depois disso, a lista é gerenciada pela tela "Acessos" (emails.php).
