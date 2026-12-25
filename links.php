@@ -157,6 +157,12 @@ render_header(t('links.title'), 'links');
             </a>
         <?php endforeach; ?>
     </div>
+
+    <div class="toolbar-actions">
+        <a class="btn btn-primary" href="#links-add">
+            <span aria-hidden="true">⇩</span> <?= e(t('links.new_link')) ?>
+        </a>
+    </div>
 </div>
 
 <?php if (!$links): ?>
@@ -297,7 +303,7 @@ render_header(t('links.title'), 'links');
     <?php endforeach; ?>
 <?php endif; ?>
 
-<section class="panel links-panel">
+<section class="panel links-panel" id="links-add">
     <div class="panel-head">
         <h2><?= e(t('links.add_title')) ?></h2>
     </div>

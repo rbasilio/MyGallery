@@ -96,6 +96,7 @@ return [
     'links.create_category'            => '+ Create category',
     'links.add'                        => 'Save link',
     'links.add_title'                  => 'Add a new link',
+    'links.new_link'                   => 'New link',
     'links.filter_aria'                => 'Filter links by category',
     'links.section_youtube'            => 'YouTube videos',
     'links.section_sites'              => 'Sites and pages',
