@@ -23,6 +23,7 @@ return [
     'nav.access'                       => 'Access',
     'nav.upload'                       => 'Upload images',
     'nav.account_aria'                 => 'Signed-in account',
+    'nav.menu_toggle'                  => 'Open menu',
     'nav.logout'                       => 'Sign out',
 
     /* ------------------------------ Language ----------------------------- */

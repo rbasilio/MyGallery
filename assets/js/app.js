@@ -981,6 +981,57 @@
         });
     }
 
+    /* ------------------------------ Menu recolhido (mobile) ------------- */
+
+    /**
+     * Botão hambúrguer da topbar: abre e fecha o menu (.nav-collapse) em telas
+     * estreitas, onde o CSS o mantém recolhido. Sem JavaScript o CSS mostra o
+     * menu sempre aberto (html:not(.has-js)) e o botão nem aparece.
+     */
+    function initNavToggle() {
+        var toggle = doc.getElementById('nav-toggle');
+        var panel  = doc.getElementById('nav-collapse');
+        if (!toggle || !panel) {
+            return;
+        }
+
+        var header = doc.getElementById('topbar');
+
+        function isOpen() {
+            return toggle.getAttribute('aria-expanded') === 'true';
+        }
+
+        function setOpen(open) {
+            toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+            if (header) {
+                header.classList.toggle('is-nav-open', open);
+            }
+        }
+
+        toggle.addEventListener('click', function () {
+            setOpen(!isOpen());
+        });
+
+        /* Fecha ao clicar fora do menu. */
+        doc.addEventListener('click', function (event) {
+            var target = event.target;
+            if (!isOpen() || !target) {
+                return;
+            }
+            if (panel.contains(target) || toggle.contains(target)) {
+                return;
+            }
+            setOpen(false);
+        });
+
+        doc.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && isOpen()) {
+                setOpen(false);
+                toggle.focus();
+            }
+        });
+    }
+
     /* ------------------------------ Links salvos ------------------------ */
 
     function initLinkForm() {
@@ -1353,6 +1404,7 @@
         initConfirmForms();
         initImageFallbacks();
         initNavMenus();
+        initNavToggle();
         initHelpTips();
         initViewToggle();
         initLightbox();

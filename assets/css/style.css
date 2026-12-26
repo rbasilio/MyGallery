@@ -189,6 +189,63 @@ body {
     margin: 0;
 }
 
+/* --- botão hambúrguer (aparece só no mobile; ver "Responsivo") --- */
+.nav-collapse {
+    /* No desktop o wrapper desaparece: nav e conta seguem filhas da topbar. */
+    display: contents;
+}
+
+.nav-toggle {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    background: var(--surface-2);
+    color: var(--text);
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.nav-toggle:hover,
+.nav-toggle[aria-expanded="true"] {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.nav-toggle:focus-visible {
+    outline: none;
+    box-shadow: var(--focus);
+}
+
+.nav-toggle-bar {
+    display: block;
+    width: 20px;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+    transition: transform 0.18s ease, opacity 0.18s ease;
+}
+
+/* Menu aberto: as três barras viram um X. */
+.nav-toggle[aria-expanded="true"] .nav-toggle-bar:nth-child(1) {
+    transform: translateY(7px) rotate(45deg);
+}
+
+.nav-toggle[aria-expanded="true"] .nav-toggle-bar:nth-child(2) {
+    opacity: 0;
+}
+
+.nav-toggle[aria-expanded="true"] .nav-toggle-bar:nth-child(3) {
+    transform: translateY(-7px) rotate(-45deg);
+}
+
 /* --- menu suspenso de categorias --- */
 .nav-menu {
     position: relative;
@@ -2128,17 +2185,77 @@ select option {
         row-gap: 10px;
     }
 
+    /* Menu recolhido atrás do botão hambúrguer. */
+    .nav-toggle {
+        display: inline-flex;
+        order: 2;
+        margin-left: auto;
+    }
+
+    .nav-collapse {
+        order: 3;
+        flex: 1 1 100%;
+        display: none;
+        flex-direction: column;
+        gap: 12px;
+        padding-top: 12px;
+        border-top: 1px solid var(--border);
+    }
+
+    .topbar.is-nav-open .nav-collapse {
+        display: flex;
+    }
+
+    /* Sem JavaScript o botão não funciona: o menu fica sempre aberto. */
+    html:not(.has-js) .nav-toggle {
+        display: none;
+    }
+
+    html:not(.has-js) .nav-collapse {
+        display: flex;
+    }
+
     .nav {
+        flex-direction: column;
+        align-items: stretch;
         justify-content: flex-start;
+        gap: 2px;
+    }
+
+    .nav-link,
+    .nav-summary {
+        padding: 10px 12px;
+        border-radius: 10px;
+        font-size: 0.92rem;
+    }
+
+    .nav-summary {
+        display: flex;
+        justify-content: space-between;
+    }
+
+    /* O painel de categorias deixa de flutuar e entra no fluxo do menu. */
+    .nav-menu-panel {
+        position: static;
+        min-width: 0;
+        margin-top: 4px;
+        max-height: 46vh;
+        box-shadow: none;
+    }
+
+    .nav .lang-switch {
+        align-self: flex-start;
     }
 
     .nav-account {
-        padding-left: 0;
+        justify-content: space-between;
+        padding: 12px 0 0;
         border-left: 0;
+        border-top: 1px solid var(--border);
     }
 
     .nav-account-email {
-        max-width: 160px;
+        max-width: 100%;
     }
 
     .gallery .track {

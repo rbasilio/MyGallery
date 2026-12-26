@@ -23,6 +23,7 @@ return [
     'nav.access'                       => 'Acessos',
     'nav.upload'                       => 'Enviar imagens',
     'nav.account_aria'                 => 'Conta conectada',
+    'nav.menu_toggle'                  => 'Abrir menu',
     'nav.logout'                       => 'Sair',
 
     /* ------------------------------ Idioma ------------------------------- */

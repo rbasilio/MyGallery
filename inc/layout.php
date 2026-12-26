@@ -23,65 +23,79 @@ function render_header(string $title, string $active = ''): void
     <title><?= e($title) ?> · <?= e(app_name()) ?></title>
     <link rel="stylesheet" href="<?= e(asset_url('assets/css/style.css')) ?>">
     <script>
+        /* Marca que há JavaScript: sem ele o CSS mantém o menu mobile aberto. */
+        document.documentElement.classList.add('has-js');
         try {
             document.documentElement.dataset.view = localStorage.getItem('gallery.view') || 'grid';
         } catch (e) {}
     </script>
 </head>
 <body>
-<header class="topbar">
+<header class="topbar" id="topbar">
     <a class="brand" href="index.php">
         <span class="brand-mark" aria-hidden="true">◈</span>
         <span><?= e(app_name()) ?></span>
     </a>
-    <nav class="nav" aria-label="<?= e(t('nav.aria_main')) ?>">
-        <a class="nav-link<?= $active === 'gallery' ? ' is-active' : '' ?>" href="index.php"><?= e(t('nav.gallery')) ?></a>
-        <a class="nav-link<?= $active === 'links' ? ' is-active' : '' ?>" href="links.php"><?= e(t('nav.links')) ?></a>
-        <a class="nav-link<?= $active === 'prompts' ? ' is-active' : '' ?>" href="prompts.php"><?= e(t('nav.prompts')) ?></a>
 
-        <details class="nav-menu" id="nav-categories">
-            <summary class="nav-link nav-summary">
-                <?= e(t('nav.categories')) ?>
-                <span class="nav-caret" aria-hidden="true">▾</span>
-            </summary>
-            <div class="nav-menu-panel">
-                <a class="nav-menu-item<?= $navActiveCategory === 0 ? ' is-active' : '' ?>" href="index.php">
-                    <span><?= e(t('nav.all')) ?></span>
-                    <span class="count"><?= $navTotalImages ?></span>
-                </a>
-                <?php foreach ($navCategories as $navCategory): ?>
-                    <a class="nav-menu-item<?= $navActiveCategory === (int) $navCategory['id'] ? ' is-active' : '' ?>"
-                       href="index.php?category=<?= $navCategory['id'] ?>">
-                        <span><?= e($navCategory['name']) ?></span>
-                        <span class="count"><?= $navCategory['total'] ?></span>
+    <!-- Botão hambúrguer do menu mobile (ver "Responsivo" no CSS). -->
+    <button type="button" class="nav-toggle" id="nav-toggle"
+            aria-controls="nav-collapse" aria-expanded="false"
+            aria-label="<?= e(t('nav.menu_toggle')) ?>">
+        <span class="nav-toggle-bar" aria-hidden="true"></span>
+        <span class="nav-toggle-bar" aria-hidden="true"></span>
+        <span class="nav-toggle-bar" aria-hidden="true"></span>
+    </button>
+
+    <div class="nav-collapse" id="nav-collapse">
+        <nav class="nav" aria-label="<?= e(t('nav.aria_main')) ?>">
+            <a class="nav-link<?= $active === 'gallery' ? ' is-active' : '' ?>" href="index.php"><?= e(t('nav.gallery')) ?></a>
+            <a class="nav-link<?= $active === 'links' ? ' is-active' : '' ?>" href="links.php"><?= e(t('nav.links')) ?></a>
+            <a class="nav-link<?= $active === 'prompts' ? ' is-active' : '' ?>" href="prompts.php"><?= e(t('nav.prompts')) ?></a>
+
+            <details class="nav-menu" id="nav-categories">
+                <summary class="nav-link nav-summary">
+                    <?= e(t('nav.categories')) ?>
+                    <span class="nav-caret" aria-hidden="true">▾</span>
+                </summary>
+                <div class="nav-menu-panel">
+                    <a class="nav-menu-item<?= $navActiveCategory === 0 ? ' is-active' : '' ?>" href="index.php">
+                        <span><?= e(t('nav.all')) ?></span>
+                        <span class="count"><?= $navTotalImages ?></span>
                     </a>
-                <?php endforeach; ?>
-                <?php if (!$navCategories): ?>
-                    <p class="nav-menu-empty muted small">
-                        <?= e(t('nav.no_categories')) ?> <a class="link" href="admin.php"><?= e(t('nav.create_now')) ?></a>
-                    </p>
-                <?php endif; ?>
+                    <?php foreach ($navCategories as $navCategory): ?>
+                        <a class="nav-menu-item<?= $navActiveCategory === (int) $navCategory['id'] ? ' is-active' : '' ?>"
+                           href="index.php?category=<?= $navCategory['id'] ?>">
+                            <span><?= e($navCategory['name']) ?></span>
+                            <span class="count"><?= $navCategory['total'] ?></span>
+                        </a>
+                    <?php endforeach; ?>
+                    <?php if (!$navCategories): ?>
+                        <p class="nav-menu-empty muted small">
+                            <?= e(t('nav.no_categories')) ?> <a class="link" href="admin.php"><?= e(t('nav.create_now')) ?></a>
+                        </p>
+                    <?php endif; ?>
+                </div>
+            </details>
+
+            <a class="nav-link<?= $active === 'admin' ? ' is-active' : '' ?>" href="admin.php"><?= e(t('nav.manage')) ?></a>
+            <a class="nav-link<?= $active === 'emails' ? ' is-active' : '' ?>" href="emails.php"><?= e(t('nav.access')) ?></a>
+
+            <?php render_lang_switch(); ?>
+        </nav>
+
+        <?php if ($navUser !== null): ?>
+            <div class="nav-account" aria-label="<?= e(t('nav.account_aria')) ?>">
+                <span class="nav-account-email" title="<?= e($navUser['email']) ?>">
+                    <span class="nav-account-dot" aria-hidden="true"></span>
+                    <span class="nav-account-name"><?= e($navUser['email']) ?></span>
+                </span>
+                <form method="post" action="logout.php" class="nav-logout">
+                    <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                    <button class="btn btn-ghost btn-sm" type="submit"><?= e(t('nav.logout')) ?></button>
+                </form>
             </div>
-        </details>
-
-        <a class="nav-link<?= $active === 'admin' ? ' is-active' : '' ?>" href="admin.php"><?= e(t('nav.manage')) ?></a>
-        <a class="nav-link<?= $active === 'emails' ? ' is-active' : '' ?>" href="emails.php"><?= e(t('nav.access')) ?></a>
-
-        <?php render_lang_switch(); ?>
-    </nav>
-
-    <?php if ($navUser !== null): ?>
-        <div class="nav-account" aria-label="<?= e(t('nav.account_aria')) ?>">
-            <span class="nav-account-email" title="<?= e($navUser['email']) ?>">
-                <span class="nav-account-dot" aria-hidden="true"></span>
-                <span class="nav-account-name"><?= e($navUser['email']) ?></span>
-            </span>
-            <form method="post" action="logout.php" class="nav-logout">
-                <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
-                <button class="btn btn-ghost btn-sm" type="submit"><?= e(t('nav.logout')) ?></button>
-            </form>
-        </div>
-    <?php endif; ?>
+        <?php endif; ?>
+    </div>
 </header>
 
 <main class="container">
