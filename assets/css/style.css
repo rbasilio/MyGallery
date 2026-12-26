@@ -1591,6 +1591,107 @@ select option {
     word-break: break-all;
 }
 
+/* ------------------------------ Ícone na tela inicial ------------------- */
+
+/* Caixa da tela de login: marcada, o convite para instalar o atalho aparece
+   depois do login (initInstallCheckbox() em assets/js/app.js). */
+.auth-home-icon {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 0 0 16px;
+    padding: 11px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.auth-home-icon:hover,
+.auth-home-icon:has(input:checked) {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+}
+
+.auth-home-icon input {
+    flex: 0 0 auto;
+    width: 18px;
+    height: 18px;
+    margin: 1px 0 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
+.auth-home-icon-text {
+    display: grid;
+    gap: 2px;
+}
+
+.auth-home-icon-title {
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+/* O respiro de .auth-card .muted (18px abaixo) não vale dentro da caixa. */
+.auth-home-icon .muted {
+    margin: 0;
+}
+
+/* Convite mostrado depois do login (<dialog> de inc/layout.php). */
+.install-dialog {
+    width: min(100% - 32px, 430px);
+    padding: 0;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow);
+}
+
+.install-dialog::backdrop {
+    background: rgba(3, 10, 18, 0.68);
+}
+
+.install-card {
+    display: grid;
+    gap: 10px;
+    padding: clamp(18px, 3.4vw, 26px);
+}
+
+.install-card h2 {
+    margin: 0;
+    font-size: 1.05rem;
+}
+
+.install-card p {
+    margin: 0;
+}
+
+/* Instrução manual (iOS e navegadores sem convite nativo de instalação). */
+.install-tip {
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    color: var(--text);
+}
+
+.install-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 4px;
+}
+
+/* .btn usa display: inline-flex; sem esta regra o atributo hidden não esconde. */
+.install-actions [hidden],
+.install-tip[hidden] {
+    display: none;
+}
+
 /* ------------------------------ Links salvos ---------------------------- */
 
 .links-head {

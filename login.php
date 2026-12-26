@@ -21,6 +21,7 @@ $flashes    = take_flashes();
     <meta name="robots" content="noindex, nofollow">
     <title><?= e(t('login.title')) ?> · <?= e(app_name()) ?></title>
     <link rel="stylesheet" href="<?= e(asset_url('assets/css/style.css')) ?>">
+    <?= pwa_head_tags() ?>
 </head>
 <body class="auth-body">
 <main class="auth-page">
@@ -49,6 +50,16 @@ $flashes    = take_flashes();
         </div>
 
         <?php if ($configured): ?>
+            <!-- Caixa lida por initInstallCheckbox() (assets/js/app.js): marcada, guarda o
+                 pedido para o convite de instalação do atalho aparecer depois do login. -->
+            <label class="auth-home-icon" for="login-home-icon">
+                <input type="checkbox" id="login-home-icon">
+                <span class="auth-home-icon-text">
+                    <span class="auth-home-icon-title"><?= e(t('login.home_icon')) ?></span>
+                    <span class="muted small"><?= e(t('login.home_icon_hint')) ?></span>
+                </span>
+            </label>
+
             <a class="btn btn-primary auth-google"
                href="auth-google.php?start=1&amp;next=<?= e(rawurlencode($next)) ?>">
                 <svg class="auth-google-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">

@@ -1397,6 +1397,219 @@
         });
     }
 
+    /* ------------------------------ Ícone na tela inicial ---------------- */
+
+    /* Pedido feito na caixa "Ícone na tela inicial" da tela de login: fica
+       guardado enquanto o visitante escolhe a conta no Google (o localStorage
+       continua o mesmo quando o login devolve o visitante para a galeria). */
+    var INSTALL_KEY = 'gallery.install';
+
+    /* Convite nativo do navegador (beforeinstallprompt), guardado para ser
+       disparado pelo botão "Instalar" do nosso diálogo. */
+    var installEvent = null;
+
+    function installStored() {
+        return storageGet(INSTALL_KEY, '') === '1';
+    }
+
+    function installStore(wanted) {
+        try {
+            if (wanted) {
+                window.localStorage.setItem(INSTALL_KEY, '1');
+            } else {
+                window.localStorage.removeItem(INSTALL_KEY);
+            }
+        } catch (e) { /* ignora navegadores sem storage */ }
+    }
+
+    /* Já aberta como aplicativo instalado: não há atalho a oferecer. */
+    function isStandalone() {
+        if (window.navigator.standalone === true) {
+            return true;
+        }
+        return !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    }
+
+    /* Sistema do visitante, usado para escolher a instrução manual: o Safari
+       do iOS não tem convite de instalação. O iPad com iPadOS se apresenta
+       como Mac, por isso a checagem de toque. */
+    function installPlatform() {
+        var ua = window.navigator.userAgent || '';
+        var touchMac = window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1;
+
+        if (/iPad|iPhone|iPod/.test(ua) || touchMac) {
+            return 'ios';
+        }
+        return /Android/i.test(ua) ? 'android' : 'desktop';
+    }
+
+    /* Caixa da tela de login: marcada, deixa o pedido guardado para depois do
+       login; desmarcada (volta do login sem sucesso, por exemplo), descarta
+       um pedido antigo. */
+    function initInstallCheckbox() {
+        var box = doc.getElementById('login-home-icon');
+        if (!box) {
+            return;
+        }
+
+        var link = doc.querySelector('.auth-google');
+
+        function sync() {
+            installStore(box.checked);
+        }
+
+        box.addEventListener('change', sync);
+        if (link) {
+            link.addEventListener('click', sync);
+        }
+
+        sync();
+    }
+
+    /* Mostra no convite só o que o navegador permite: com o evento guardado,
+       o botão "Instalar" abre o convite nativo; sem ele (iOS, Firefox...),
+       fica a instrução de como adicionar o atalho à mão. */
+    function renderInstallDialog(dialog) {
+        var canInstall = installEvent !== null;
+        var platform = installPlatform();
+
+        Array.prototype.forEach.call(dialog.querySelectorAll('[data-install-tip]'), function (tip) {
+            tip.hidden = canInstall || tip.getAttribute('data-install-tip') !== platform;
+        });
+
+        var installButton = dialog.querySelector('[data-install-action="install"]');
+        if (installButton) {
+            installButton.hidden = !canInstall;
+        }
+    }
+
+    function closeInstallDialog(dialog) {
+        if (!dialog) {
+            return;
+        }
+        if (typeof dialog.close === 'function') {
+            if (dialog.open) {
+                dialog.close();
+            }
+        } else {
+            dialog.removeAttribute('open');
+        }
+        /* O pedido foi atendido: o convite não se repete nas próximas páginas. */
+        installStore(false);
+    }
+
+    /* Registra o service worker, guarda o convite nativo do navegador e, se a
+       caixa "Ícone na tela inicial" foi marcada no login, abre o diálogo
+       #install-dialog perguntando se o atalho pode ser instalado. */
+    function initInstallPrompt() {
+        /* Service worker mínimo (sw.js): exigido pelo Chrome e pelo Edge para
+           oferecer a instalação do atalho no Android, no Windows e no Linux. */
+        if (window.navigator.serviceWorker) {
+            try {
+                window.navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () {});
+            } catch (e) { /* navegador sem service worker */ }
+        }
+
+        /* O navegador avisa quando o atalho pode ser instalado; o aviso
+           automático é suspenso e o evento fica guardado para o nosso convite. */
+        window.addEventListener('beforeinstallprompt', function (event) {
+            event.preventDefault();
+            installEvent = event;
+
+            var openDialog = doc.getElementById('install-dialog');
+            if (openDialog && openDialog.open) {
+                renderInstallDialog(openDialog);
+            }
+        });
+
+        window.addEventListener('appinstalled', function () {
+            installEvent = null;
+            installStore(false);
+            closeInstallDialog(doc.getElementById('install-dialog'));
+        });
+
+        var dialog = doc.getElementById('install-dialog');
+        if (!dialog) {
+            return;
+        }
+
+        /* Fechado pelo Esc, pelo botão "Agora não" ou pelo clique fora do
+           cartão: o pedido foi atendido, o convite não se repete. */
+        dialog.addEventListener('close', function () {
+            installStore(false);
+        });
+
+        dialog.addEventListener('click', function (event) {
+            if (event.target === dialog) {
+                closeInstallDialog(dialog);
+            }
+        });
+
+        var laterButton = dialog.querySelector('[data-install-action="later"]');
+        if (laterButton) {
+            laterButton.addEventListener('click', function () {
+                closeInstallDialog(dialog);
+            });
+        }
+
+        var installButton = dialog.querySelector('[data-install-action="install"]');
+        if (installButton) {
+            installButton.addEventListener('click', function () {
+                var deferred = installEvent;
+                if (!deferred) {
+                    return;
+                }
+                installEvent = null;
+                deferred.prompt();
+                deferred.userChoice.then(function (choice) {
+                    closeInstallDialog(dialog);
+                    if (choice && choice.outcome === 'accepted') {
+                        showToast(t('install_done'), 'success');
+                    }
+                }).catch(function () {
+                    closeInstallDialog(dialog);
+                });
+            });
+        }
+
+        /* Sem pedido guardado, ou já instalado: nada a perguntar. */
+        if (!installStored()) {
+            return;
+        }
+        if (isStandalone()) {
+            installStore(false);
+            return;
+        }
+
+        function show() {
+            renderInstallDialog(dialog);
+            if (typeof dialog.showModal === 'function') {
+                dialog.showModal();
+            } else {
+                dialog.setAttribute('open', '');
+            }
+        }
+
+        /* O iOS nunca dispara beforeinstallprompt: as instruções vão na hora.
+           Nos demais, espera um instante pelo evento antes de montar o convite
+           (com o evento, aparece o botão "Instalar"; sem ele, a instrução). */
+        if (installPlatform() === 'ios' || installEvent) {
+            show();
+            return;
+        }
+
+        var waited = 0;
+        var timer = window.setInterval(function () {
+            waited += 200;
+            if (installEvent || waited >= 2000) {
+                window.clearInterval(timer);
+                if (installStored()) {
+                    show();
+                }
+            }
+        }, 200);
+    }
+
     /* ------------------------------ Inicialização ----------------------- */
 
     function init() {
@@ -1413,6 +1626,8 @@
         initLinkForm();
         initPromptCopy();
         initPromptForm();
+        initInstallCheckbox();
+        initInstallPrompt();
     }
 
     if (doc.readyState === 'loading') {

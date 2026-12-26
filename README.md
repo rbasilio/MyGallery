@@ -148,6 +148,35 @@ Cada conta autorizada tem a sua própria galeria (categorias, imagens, links sal
 separados em `data/users/`). A galeria que existia antes da separação por usuário fica com a conta
 mais antiga (menor ID em `authorized_emails`).
 
+## Ícone na tela inicial (atalho)
+
+Na tela de login há a caixa **"Ícone na tela inicial"**. Marcada, ela guarda o pedido
+(`localStorage`, chave `gallery.install`) enquanto o visitante escolhe a conta no Google e, na
+primeira página depois do login, abre o diálogo `#install-dialog` (`inc/layout.php`) perguntando
+se o atalho da galeria pode ser instalado; o pedido é descartado ao fechar o diálogo (botão
+**Agora não**, Esc ou clique fora), ao instalar ou quando a caixa aparece desmarcada na tela de
+login. Quem coordena isso é `initInstallCheckbox()` / `initInstallPrompt()`
+(`assets/js/app.js`).
+
+A galeria é um PWA mínimo: `manifest.json` (nome, `start_url: "./index.php"`, `scope: "./"`,
+`display: "standalone"` e ícones em `assets/icons/`) mais `sw.js`, um service worker **sem
+cache** (o ouvinte de `fetch` não intercepta nada) exigido pelo Chrome/Edge para oferecer a
+instalação. As tags do `<head>` (manifest, `apple-touch-icon` e `apple-mobile-web-app-*`) vêm de
+`pwa_head_tags()` (`inc/helpers.php`), usadas em `inc/layout.php` e em `login.php`.
+
+| Plataforma | Como o atalho é criado |
+| ---------- | ---------------------- |
+| Android (Chrome, Edge) | Botão **Instalar** do diálogo → convite nativo (`beforeinstallprompt`) |
+| Windows (Chrome, Edge) | Igual ao Android: o botão instala o app (atalho na área de trabalho/menu Iniciar) |
+| Linux (Chrome, Chromium, Edge) | Igual ao Android: o botão instala o app (atalho no menu de aplicativos) |
+| iOS (Safari) | O iOS não tem convite de instalação: o diálogo mostra a instrução **Compartilhar → Adicionar à Tela de Início** |
+
+Quando o navegador não oferece o convite nativo (iOS, Firefox, ou quando os critérios de
+instalação não são atendidos), o diálogo troca o botão **Instalar** pela instrução manual do
+sistema (`install.tip_ios`, `install.tip_android` e `install.tip_desktop` em `inc/lang/`). Se a
+galeria já estiver aberta como aplicativo instalado (`display-mode: standalone`), o convite não
+aparece. O service worker e o manifest só valem em HTTPS (ou em `localhost`).
+
 ## Funcionalidades
 
 - **Envio (`index.php` + `upload.php`, painel no fim da página principal)**: arrastar e soltar em qualquer ponto da página ou clicar na área de envio; fila com miniaturas e remoção individual; barra de progresso via XHR; limite configurável de 10 MB por arquivo e 30 arquivos por lote; aceita JPG, PNG, GIF, WEBP e AVIF (validação por MIME real no servidor).
@@ -155,7 +184,7 @@ mais antiga (menor ID em `authorized_emails`).
 - **Menu (topbar)**: "Galeria", "Links", "Prompts", menu suspenso "Categorias" com todas as categorias e a contagem de imagens de cada uma (a categoria filtrada fica destacada; há também a opção "Todas"), "Gerenciar", "Acessos" e o seletor de idioma **PT / EN**; no canto direito, o e-mail da conta conectada e o botão "Sair". O menu suspenso funciona sem JavaScript (`<details>`) e fecha ao clicar fora, ao pressionar Esc ou ao abrir outro menu. Em telas de até 720 px o menu fica recolhido atrás de um botão quadrado com três barras (estilo Bootstrap) à direita da marca: `initNavToggle()` (`assets/js/app.js`) abre e fecha `.nav-collapse` alternando `aria-expanded` e a classe `is-nav-open` na topbar, com o menu em coluna logo abaixo da barra (o painel de categorias deixa de flutuar e rola dentro do próprio menu) e o botão vira um "X" quando aberto; ele fecha ao clicar fora e ao pressionar Esc. No desktop o wrapper `.nav-collapse` usa `display: contents` e o layout continua o mesmo; sem JavaScript o `<html>` não recebe a classe `has-js` e o CSS mantém o menu aberto (o botão não aparece).
 - **Links salvos (`links.php`)**: cole uma URL (o `https://` é opcional) e o servidor busca os dados do destino: para vídeos do YouTube (`watch?v=`, `youtu.be/`, `/shorts/`, `/embed/`, `/live/`, subdomínios `m.` e `music.`) usa o oEmbed público (título, canal e miniatura oficial, com a miniatura padrão do `i.ytimg.com` como reserva) e guarda a URL canônica `watch?v=ID` (o mesmo vídeo por endereços diferentes conta como duplicata); para os demais sites — inclusive canais e playlists do YouTube, cujas páginas só entregam as meta tags com o cookie de consentimento (`LINK_YOUTUBE_COOKIE`) e depois de quase 900 KB de HTML (`MAX_LINK_YOUTUBE_HTML_BYTES`) — lê a página de origem: título, descrição, miniatura (`og:image`, `twitter:image`) e ícone (`apple-touch-icon`/`icon` declarados, `/apple-touch-icon.png`, `/favicon.ico`, DuckDuckGo e, por último, o serviço de favicons do Google), baixando as imagens para `uploads/links/`. O título é escolhido por `link_title_from_meta()`: vale o primeiro com conteúdo entre `og:title`, `twitter:title`, `<title>` e `og:site_name` e, quando nenhum serve (vazio ou só o nome do serviço/host — `link_title_is_generic()`), um trecho da descrição (`og:description`, `twitter:description`, `description`), com até 300 caracteres cortados em fim de palavra e `…` (`link_excerpt_text()`). No Instagram, `link_instagram_title()` fica com a legenda do post publicada nas meta tags (`Nome no Instagram: "legenda"`) e, quando o post não tem texto, com o perfil e o @usuario (`Nome (@usuario) • Reel do Instagram`). Acima do cartão, um rótulo pequeno em maiúsculas indica o tipo de conteúdo (`link_kind_key()`: Vídeo no YouTube, Canal no YouTube, Playlist no YouTube, Post/Reel/Story/Perfil no Instagram ou Site). O cartão mostra miniatura, ícone, host (ou canal, nos vídeos), título, data e categorias; links diretos para imagens usam a própria imagem como miniatura; vídeos do YouTube ganham um selo de reprodução sobre a miniatura. Os ícones do YouTube e do Instagram são SVGs de marca embutidos (`link_brand_svg()`), garantindo ícone nítido mesmo sem favicon; os demais sites usam o favicon baixado e, na falta dele, a inicial do host. Quando o site bloqueia robôs ou exige login, o link é salvo mesmo assim com o host no lugar do título e sem miniaturas (aviso em flash). Títulos do Instagram gravados por versões anteriores (`Nome no Instagram: "legenda"`, `Nome no Instagram`) aparecem já limpos na hora de exibir, por `link_display_title()`. Links antigos que ficaram só com o nome do serviço no título (ex.: `Instagram`) são relidos uma única vez ao abrir a lista: `link_refresh_generic_titles()` busca de novo a página de origem, grava o título encontrado (e o canal, a miniatura e o ícone que faltavam) e marca o link em `title_checked`, para não repetir a requisição — no máximo `LINK_TITLE_REFRESH_LIMIT` links por carregamento. A lista aparece no topo da página, antes do painel "Adicionar novo link" (alcançado pelo botão "Novo link" na barra de filtros, que rola até o fim da página), com filtro por categoria e cartões compactos (grade de até cinco colunas na largura máxima do layout); quando há vídeos do YouTube e links de sites na mesma lista, ela é separada nas seções "Vídeos do YouTube" e "Sites e páginas" (com contagem), e com um só tipo fica em uma grade única. Há troca de categoria por cartão (ícone de lápis), exclusão por cartão (ícone de X vermelho, com confirmação e removendo também os arquivos locais) e criação rápida de categoria por AJAX. Por segurança (SSRF), apenas `http`/`https` são aceitos e endereços da rede local (localhost, faixas privadas/reservadas e redirecionamentos para elas) são bloqueados; o HTML é lido até `MAX_LINK_HTML_BYTES` e cada imagem baixada até `MAX_LINK_ASSET_BYTES`, sempre validando o tipo real (SVG é rejeitado).
 - **Prompts (`prompts.php`)**: biblioteca de textos prontos separada por usuário e por categoria (as mesmas categorias da galeria). Cada prompt aparece em um cartão com o texto em uma caixa de texto somente leitura (`<textarea readonly>`) e o botão **Copiar** (`initPromptCopy()` em `assets/js/app.js`, que usa `navigator.clipboard` e cai no comando `copy` do navegador quando a API não está disponível); o cartão mostra o título (opcional — sem título, exibe o início do texto), as categorias, a data e a contagem de caracteres. O formulário "Novo prompt" aceita título, texto (até `MAX_PROMPT_TEXT_CHARS` caracteres) e categorias, com criação rápida de categoria por AJAX (`upload.php`, `initPromptForm()`); cada cartão tem "Editar" (abre um `<details>` com título, texto e categorias) e excluir com confirmação — tudo com POST + PRG e token CSRF. O filtro por categoria usa `?category=ID` e os chips mostram a contagem de prompts de cada categoria.
-- **Login (`login.php`)**: página de entrada com o botão "Entrar com Google" (OAuth 2.0 em `auth-google.php`), mensagens de erro em flash e, quando as credenciais não estão configuradas, as instruções e a URL de redirecionamento a cadastrar no Google Cloud.
+- **Login (`login.php`)**: página de entrada com o botão "Entrar com Google" (OAuth 2.0 em `auth-google.php`), a caixa **"Ícone na tela inicial"** (marcada, pergunta depois do login se o atalho da galeria pode ser instalado — veja "Ícone na tela inicial (atalho)"), mensagens de erro em flash e, quando as credenciais não estão configuradas, as instruções e a URL de redirecionamento a cadastrar no Google Cloud.
 - **Acessos (`emails.php`)**: CRUD dos e-mails autorizados (incluir, alterar, excluir), com POST + PRG, token CSRF e confirmação (`data-confirm`); o e-mail da própria conta não pode ser alterado nem removido. Cada conta autorizada tem a sua própria galeria: categorias, imagens, links salvos e prompts são separados por usuário (arquivo próprio em `data/users/`).
 - **Categorias**: seleção múltipla no lote, criação rápida durante o envio, nos links e nos prompts (AJAX) e gerenciamento completo em `admin.php` (criar, renomear, excluir — excluir categoria mantém as imagens, os links e os prompts). A mesma lista de categorias da conta conectada é usada por imagens, links e prompts; a tela "Gerenciar" mostra a contagem de imagens, de links e de prompts em cada categoria.
 - **Galeria**: aparece no topo da página principal, antes do painel de envio; filtros por categoria, alternância entre grade e carrossel (preferência salva em `localStorage` na chave `gallery.view`) e o botão **"Enviar imagens"**, que fica na própria barra da galeria e leva ao painel de envio (`#upload-panel`); carrossel com autoplay, pontos de navegação e teclado (← →), lightbox com legenda (nome, dimensões, tamanho e categorias) e troca de categoria da imagem exibida (select + "Trocar categoria", que volta para a mesma página/filtro).
@@ -174,6 +203,8 @@ login.php              página de entrada ("Entrar com Google")
 auth-google.php        fluxo OAuth 2.0 do Google (início e retorno)
 logout.php             encerra a sessão (POST + CSRF)
 emails.php             tela "Acessos" (CRUD dos e-mails autorizados)
+manifest.json          manifest do PWA (nome, ícones, start_url, display standalone)
+sw.js                  service worker mínimo (sem cache), exigido para instalar o atalho
 tools/migrate-sqlite-to-json.php  importa um data/gallery.sqlite antigo para JSON
 inc/config.php         constantes (limites, MIME aceitos, timezone, caminhos, idiomas, lista inicial de acessos)
 inc/i18n.php           detecção/gravação do idioma, t(), ?lang= e seletor PT/EN
@@ -191,6 +222,7 @@ inc/google-oauth.local.example.php  modelo das credenciais do Google
 inc/google-oauth.local.php          credenciais reais (ignorado pelo Git)
 assets/css/style.css   estilos (tema azul escuro com detalhes em amarelo de Nápoles)
 assets/js/app.js       fila de envio, drag & drop, filtros, carrossel, lightbox, copiar prompts
+assets/icons/          ícones do aplicativo (192, 512, 512 maskable e apple-touch-icon 180)
 data/gallery.json      dados globais (e-mails autorizados) — criado automaticamente
 data/users/            dados de cada conta (<sha1 do e-mail>.json): categorias, imagens, links salvos e prompts
 data/.htaccess         bloqueia o acesso direto aos dados em Apache (vale para data/users/ também)

@@ -22,6 +22,7 @@ function render_header(string $title, string $active = ''): void
     <meta name="theme-color" content="#071524">
     <title><?= e($title) ?> · <?= e(app_name()) ?></title>
     <link rel="stylesheet" href="<?= e(asset_url('assets/css/style.css')) ?>">
+    <?= pwa_head_tags() ?>
     <script>
         /* Marca que há JavaScript: sem ele o CSS mantém o menu mobile aberto. */
         document.documentElement.classList.add('has-js');
@@ -120,6 +121,24 @@ function render_footer(): void
 <footer class="site-footer">
     <p><?= e(app_name()) ?> · <?= e(t('footer.tagline')) ?></p>
 </footer>
+
+<!-- Convite para instalar o atalho na tela inicial (aberto por initInstallPrompt()
+     em assets/js/app.js depois do login, quando a caixa da tela de login foi marcada).
+     O botão "Instalar" só aparece quando o navegador oferece o convite nativo; nos
+     demais casos (iOS, por exemplo) fica a instrução de como adicionar à mão. -->
+<dialog class="install-dialog" id="install-dialog" aria-labelledby="install-title">
+    <div class="install-card">
+        <h2 id="install-title"><?= e(t('install.title')) ?></h2>
+        <p class="muted small"><?= e(t('install.question')) ?></p>
+        <p class="install-tip small" data-install-tip="ios" hidden><?= e(t('install.tip_ios')) ?></p>
+        <p class="install-tip small" data-install-tip="android" hidden><?= e(t('install.tip_android')) ?></p>
+        <p class="install-tip small" data-install-tip="desktop" hidden><?= e(t('install.tip_desktop')) ?></p>
+        <div class="install-actions">
+            <button type="button" class="btn btn-ghost btn-sm" data-install-action="later"><?= e(t('install.later')) ?></button>
+            <button type="button" class="btn btn-primary btn-sm" data-install-action="install" hidden><?= e(t('install.install')) ?></button>
+        </div>
+    </div>
+</dialog>
 <?= i18n_script_tag() ?>
 <script src="<?= e(asset_url('assets/js/app.js')) ?>"></script>
 </body>

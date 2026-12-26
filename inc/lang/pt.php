@@ -46,12 +46,23 @@ return [
     'login.intro'                      => 'A galeria é privada: somente contas Google cujos e-mails estão autorizados podem ver, enviar e gerenciar imagens.',
     'login.google_button'              => 'Entrar com Google',
     'login.google_hint'                => 'Você será redirecionado para o Google e voltará automaticamente depois de escolher a conta.',
+    'login.home_icon'                  => 'Ícone na tela inicial',
+    'login.home_icon_hint'             => 'Depois de entrar, perguntamos se você quer instalar o atalho da galeria na tela inicial.',
     'login.setup_title'                => 'Login com Google ainda não configurado.',
     'login.setup_lead'                 => 'Crie um cliente OAuth em',
     'login.setup_console'              => 'Google Cloud Console → APIs e serviços → Credenciais',
     'login.setup_mid'                  => '(tipo "Aplicativo da Web"), cadastre a URL de redirecionamento abaixo e preencha',
     'login.setup_tail'                 => 'com o ID e o segredo do cliente.',
     'login.setup_redirect'             => 'URL de redirecionamento autorizada:',
+
+    /* ------------------------------ Ícone na tela inicial ---------------- */
+    'install.title'                    => 'Ícone na tela inicial',
+    'install.question'                 => 'Quer instalar o atalho da galeria na tela inicial?',
+    'install.tip_ios'                  => 'No iPhone ou iPad: toque em Compartilhar, na barra do navegador, e escolha "Adicionar à Tela de Início".',
+    'install.tip_android'              => 'Abra o menu do navegador (⋮) e toque em "Adicionar à tela inicial" ou "Instalar aplicativo".',
+    'install.tip_desktop'              => 'No menu do navegador escolha "Instalar aplicativo" (no Edge: "Instalar este site como aplicativo").',
+    'install.install'                  => 'Instalar',
+    'install.later'                    => 'Agora não',
 
     /* ------------------------------ Galeria ------------------------------ */
     'gallery.heading'                  => 'Galeria de imagens',
@@ -295,4 +306,5 @@ return [
     'js.link_fetching'                 => 'Buscando dados do link...',
     'js.prompt_copied'                 => 'Prompt copiado para a área de transferência.',
     'js.prompt_copy_failed'            => 'Não foi possível copiar o prompt. Selecione o texto e copie manualmente.',
+    'js.install_done'                  => 'Atalho instalado na tela inicial.',
 ];

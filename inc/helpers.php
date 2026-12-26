@@ -24,6 +24,28 @@ function asset_url(string $relative): string
 }
 
 /**
+ * Tags do <head> que transformam a galeria em um aplicativo instalável
+ * (manifest.json + ícones): é o que permite criar o atalho na tela inicial no
+ * Android, no Windows, no Linux e no iOS. Usadas em inc/layout.php e em
+ * login.php; o convite para instalar o atalho é feito por initInstallPrompt()
+ * (assets/js/app.js) depois do login, quando a caixa "Ícone na tela inicial"
+ * da tela de login foi marcada.
+ */
+function pwa_head_tags(): string
+{
+    $tags = [
+        '<link rel="manifest" href="' . e(asset_url('manifest.json')) . '">',
+        '<link rel="apple-touch-icon" href="' . e(asset_url('assets/icons/apple-touch-icon.png')) . '">',
+        '<meta name="mobile-web-app-capable" content="yes">',
+        '<meta name="apple-mobile-web-app-capable" content="yes">',
+        '<meta name="apple-mobile-web-app-title" content="' . e(app_name()) . '">',
+        '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">',
+    ];
+
+    return implode("\n    ", $tags);
+}
+
+/**
  * Ícone "?" para ficar ao lado de um título, com a explicação da funcionalidade
  * em um balão flutuante (fora do fluxo da página).
  *

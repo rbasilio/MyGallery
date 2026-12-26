@@ -46,12 +46,23 @@ return [
     'login.intro'                      => 'This gallery is private: only Google accounts with an authorized e-mail address can view, upload and manage images.',
     'login.google_button'              => 'Sign in with Google',
     'login.google_hint'                => 'You will be redirected to Google and brought back automatically after choosing an account.',
+    'login.home_icon'                  => 'Home screen icon',
+    'login.home_icon_hint'             => 'After signing in, we ask whether you want to install the gallery shortcut on your home screen.',
     'login.setup_title'                => 'Google sign-in is not configured yet.',
     'login.setup_lead'                 => 'Create an OAuth client in',
     'login.setup_console'              => 'Google Cloud Console → APIs & Services → Credentials',
     'login.setup_mid'                  => '(type "Web application"), register the redirect URL below and fill',
     'login.setup_tail'                 => 'with the client ID and client secret.',
     'login.setup_redirect'             => 'Authorized redirect URL:',
+
+    /* ------------------------------ Home screen icon --------------------- */
+    'install.title'                    => 'Home screen icon',
+    'install.question'                 => 'Do you want to install the gallery shortcut on your home screen?',
+    'install.tip_ios'                  => 'On iPhone or iPad: tap Share in the browser bar and choose "Add to Home Screen".',
+    'install.tip_android'              => 'Open the browser menu (⋮) and tap "Add to Home screen" or "Install app".',
+    'install.tip_desktop'              => 'In the browser menu choose "Install app" (in Edge: "Install this site as an app").',
+    'install.install'                  => 'Install',
+    'install.later'                    => 'Not now',
 
     /* ------------------------------ Gallery ------------------------------ */
     'gallery.heading'                  => 'Image gallery',
@@ -295,4 +306,5 @@ return [
     'js.link_fetching'                 => 'Fetching link data...',
     'js.prompt_copied'                 => 'Prompt copied to the clipboard.',
     'js.prompt_copy_failed'            => 'Could not copy the prompt. Select the text and copy it manually.',
+    'js.install_done'                  => 'Shortcut installed on the home screen.',
 ];
